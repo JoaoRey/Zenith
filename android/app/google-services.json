@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "624836244305",
+    "project_id": "cpm-zenith",
+    "storage_bucket": "cpm-zenith.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:624836244305:android:2e3beeb456122b9ad15970",
+        "android_client_info": {
+          "package_name": "com.example.zenith"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "624836244305-351rp5p06bcbd5svunu2cjbe72b39s89.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.zenith",
+            "certificate_hash": "4003882addbc143a3c3dee0a89a681622be20444"
+          }
+        },
+        {
+          "client_id": "624836244305-aslnb25e7741ufoe8t3l1fcql1232hbm.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDKvMVwxp0jCpNipZi4TfVPHKCyyZxnuHM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "624836244305-aslnb25e7741ufoe8t3l1fcql1232hbm.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "624836244305-6grhid90e2r725sjma8to1g7209cuc82.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.zenith"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
