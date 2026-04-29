@@ -1,1 +1,34 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"cpm-zenith","appId":"1:624836244305:android:2e3beeb456122b9ad15970","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"cpm-zenith","configurations":{"android":"1:624836244305:android:2e3beeb456122b9ad15970","ios":"1:624836244305:ios:066a69ab30e4f045d15970"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "cpm-zenith",
+          "appId": "1:624836244305:android:2e3beeb456122b9ad15970",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "cpm-zenith",
+          "configurations": {
+            "android": "1:624836244305:android:2e3beeb456122b9ad15970",
+            "ios": "1:624836244305:ios:066a69ab30e4f045d15970"
+          }
+        }
+      }
+    }
+  },
+  "emulators": {
+    "auth": {
+      "port": 9099
+    },
+    "firestore": {
+      "port": 8080
+    },
+    "ui": {
+      "enabled": true
+    },
+    "singleProjectMode": true
+  }
+}

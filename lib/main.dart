@@ -1,7 +1,23 @@
-import 'package:flutter/material.dart';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'firebase_options.dart';
 
-void main() {
-  runApp(const MyApp());
+void main() async {
+    WidgetsFlutterBinding.ensureInitialized();
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+    if (kDebugMode) {
+        // Android uses 10.0.2.2; iOS/Web use localhost
+        final host = kIsWeb || !Platform.isAndroid ? 'localhost' : '10.0.2.2';
+
+        FirebaseFirestore.instance.useFirestoreEmulator(host, 8080);
+        await FirebaseAuth.instance.useAuthEmulator(host, 9099);
+    }
+
+    runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
