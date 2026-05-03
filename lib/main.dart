@@ -6,7 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'firebase_options.dart';
 
-import 'time_sync_test_screen.dart';
+import 'presentation/zenith_home.dart';
 
 void main() async {
     WidgetsFlutterBinding.ensureInitialized();
@@ -38,7 +38,7 @@ class MyApp extends StatelessWidget {
             ),
             useMaterial3: true,
         ),
-            home: const TimeSyncTestScreen(),
+            home: const ZenithHome(),
         );
     }
 }
