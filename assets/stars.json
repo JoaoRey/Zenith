@@ -1,0 +1,34 @@
+[
+  {
+    "id": "sirius",
+    "name": "Sirius",
+    "type": "star",
+    "rightAscension": 101.2875,
+    "declination": -16.7161,
+    "magnitude": -1.46
+  },
+  {
+    "id": "betelgeuse",
+    "name": "Betelgeuse",
+    "type": "star",
+    "rightAscension": 88.7929,
+    "declination": 7.4071,
+    "magnitude": 0.42
+  },
+  {
+    "id": "rigel",
+    "name": "Rigel",
+    "type": "star",
+    "rightAscension": 78.6345,
+    "declination": -8.2016,
+    "magnitude": 0.13
+  },
+  {
+    "id": "polaris",
+    "name": "Polaris",
+    "type": "star",
+    "rightAscension": 37.9546,
+    "declination": 89.2641,
+    "magnitude": 1.98
+  }
+]

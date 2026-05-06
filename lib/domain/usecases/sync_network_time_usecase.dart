@@ -1,7 +1,7 @@
-import '../repositories/i_astronomy_repository.dart';
+import '../repositories/i_time_repository.dart';
 
 class SyncNetworkTimeUseCase {
-    final IAstronomyRepository _repository;
+    final ITimeRepository _repository;
 
     SyncNetworkTimeUseCase(this._repository);
 

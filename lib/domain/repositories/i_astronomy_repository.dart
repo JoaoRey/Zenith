@@ -1,4 +1,9 @@
+import '../entities/celestial_object.dart';
+
 abstract class IAstronomyRepository {
-    /// Fetches the exact UTC time from an NTP (Network Time Protocol) server.
-    Future<DateTime> getAccurateNetworkTime();
+    /// Returns stars+planets from assets/API with local cache support.
+    Future<List<CelestialObject>> getSkyObjects({
+        required double latitude,
+        required double longitude,
+    });
 }
