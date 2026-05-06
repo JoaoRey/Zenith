@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../data/demo_celestial_objects.dart';
+import '../../data/demo_celestial_objects.dart';
 import '../models/celestial_object_ui.dart';
 import 'celestial_object_detail_screen.dart';
 

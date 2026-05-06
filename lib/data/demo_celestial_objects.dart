@@ -1,5 +1,5 @@
-import '../../domain/entities/celestial_object.dart';
-import '../../domain/entities/enums.dart';
+import '../domain/entities/celestial_object.dart';
+import '../domain/entities/enums.dart';
 
 final demoCelestialObjects = <CelestialObject>[
   CelestialObject(
