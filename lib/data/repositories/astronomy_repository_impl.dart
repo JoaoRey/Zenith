@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:ntp/ntp.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../domain/entities/celestial_object.dart';
@@ -284,5 +285,49 @@ class AstronomyRepositoryImpl implements IAstronomyRepository, ITimeRepository {
                 );
             }
         });
+    }
+
+    /// Fetch APOD (Astronomy Picture of the Day) from NASA API for a specific date.
+    /// Uses provided `apiKey` or falls back to DEMO_KEY. Returns the saved local path
+    /// or null on failure.
+    Future<String?> fetchAndSaveApodForDate(DateTime date, {String? apiKey}) async {
+        final key = apiKey ?? 'DEMO_KEY';
+        final dateStr = date.toUtc().toIso8601String().split('T').first; // YYYY-MM-DD
+        final uri = Uri.parse('https://api.nasa.gov/planetary/apod').replace(queryParameters: {
+            'api_key': key,
+            'date': dateStr,
+        });
+
+        try {
+            final resp = await _httpClient.get(uri).timeout(const Duration(seconds: 10));
+            if (resp.statusCode < 200 || resp.statusCode >= 300) return null;
+
+            final decoded = jsonDecode(resp.body) as Map<String, dynamic>?;
+            if (decoded == null) return null;
+
+            // APOD may return 'media_type' == 'image' or 'video'. We only handle images.
+            if ((decoded['media_type'] as String?)?.toLowerCase() != 'image') return null;
+
+            final imageUrl = decoded['hdurl'] as String? ?? decoded['url'] as String?;
+            if (imageUrl == null) return null;
+
+            final imageResp = await _httpClient.get(Uri.parse(imageUrl)).timeout(const Duration(seconds: 15));
+            if (imageResp.statusCode < 200 || imageResp.statusCode >= 300) return null;
+
+            final ext = p.extension(Uri.parse(imageUrl).path).isEmpty ? '.jpg' : p.extension(Uri.parse(imageUrl).path);
+            final filename = 'apod-$dateStr$ext';
+            
+            // Use app cache directory for reliable path
+            final cacheDir = await getApplicationCacheDirectory();
+            final apodDir = Directory(p.join(cacheDir.path, 'apod'));
+            if (!await apodDir.exists()) await apodDir.create(recursive: true);
+            
+            final file = File(p.join(apodDir.path, filename));
+            await file.writeAsBytes(imageResp.bodyBytes);
+
+            return file.path;
+        } catch (e) {
+            return null;
+        }
     }
 }
