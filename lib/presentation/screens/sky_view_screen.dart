@@ -1,121 +1,28 @@
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
-import 'package:http/http.dart' as http;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/repositories/astronomy_repository_impl.dart';
-import '../../data/services/location_service_impl.dart';
 import '../../domain/entities/celestial_object.dart';
-import '../../domain/entities/device_location.dart';
 import '../../domain/entities/enums.dart';
-import '../../domain/repositories/i_astronomy_repository.dart';
-import '../../domain/services/i_location_service.dart';
 import '../models/celestial_object_ui.dart';
+import '../providers/sky_view_controller.dart';
 import 'celestial_object_detail_screen.dart';
 
-class SkyViewScreen extends StatefulWidget {
+class SkyViewScreen extends ConsumerStatefulWidget {
   const SkyViewScreen({super.key});
 
   @override
-  State<SkyViewScreen> createState() => _SkyViewScreenState();
+  ConsumerState<SkyViewScreen> createState() => _SkyViewScreenState();
 }
 
-class _SkyViewScreenState extends State<SkyViewScreen> {
-  late final http.Client _httpClient;
-  late final ILocationService _locationService;
-  late final IAstronomyRepository _astronomyRepository;
-
-  static const DeviceLocation _fallbackLocation = DeviceLocation(
-    latitude: 41.1784,
-    longitude: -8.5980,
-  );
-
-  List<CelestialObject> _skyObjects = const <CelestialObject>[];
-  bool _isLoading = true;
-  bool _isUsingFallbackLocation = false;
-  String? _locationStatusMessage;
-  bool _canOpenLocationSettings = false;
-
+class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
   CelestialObject? _selectedObject;
   Offset _cameraOffset = Offset.zero;
   final double _zoomLevel = 1.0;
 
   @override
-  void initState() {
-    super.initState();
-    _httpClient = http.Client();
-    _locationService = LocationServiceImpl();
-    _astronomyRepository = AstronomyRepositoryImpl(httpClient: _httpClient);
-    _initializeSkyData();
-  }
-
-  @override
-  void dispose() {
-    _httpClient.close();
-    super.dispose();
-  }
-
-  Future<void> _initializeSkyData() async {
-    if (!mounted) {
-      return;
-    }
-
-    setState(() {
-      _isLoading = true;
-      _isUsingFallbackLocation = false;
-      _locationStatusMessage = null;
-      _canOpenLocationSettings = false;
-    });
-
-    DeviceLocation location;
-
-    try {
-      location = await _locationService.getCurrentLocation();
-    } catch (error) {
-      final message = error.toString();
-      debugPrint('Sky View location lookup failed: $message');
-      location = _fallbackLocation;
-      _isUsingFallbackLocation = true;
-      final normalized = message.toLowerCase();
-      _canOpenLocationSettings = normalized.contains('permanently denied') ||
-          normalized.contains('denied forever') ||
-          normalized.contains('disabled');
-      if (normalized.contains('permanently denied') || normalized.contains('denied forever')) {
-        _locationStatusMessage = 'Permission permanently denied.';
-      } else if (normalized.contains('denied')) {
-        _locationStatusMessage = 'Location permission denied.';
-      } else if (normalized.contains('disabled')) {
-        _locationStatusMessage = 'GPS is turned off.';
-      } else if (normalized.contains('timed out')) {
-        _locationStatusMessage = 'GPS timed out.';
-      } else {
-        _locationStatusMessage = 'Unable to access GPS.';
-      }
-    }
-
-    List<CelestialObject> objects;
-    try {
-      objects = await _astronomyRepository.getSkyObjects(
-        latitude: location.latitude,
-        longitude: location.longitude,
-      );
-      objects.sort((left, right) => left.magnitude.compareTo(right.magnitude));
-    } catch (error) {
-      debugPrint('Sky View astronomy lookup failed: $error');
-      objects = const <CelestialObject>[];
-    }
-
-    if (!mounted) {
-      return;
-    }
-
-    setState(() {
-      _skyObjects = objects;
-      _isLoading = false;
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final skyState = ref.watch(skyViewControllerProvider);
+
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -126,7 +33,7 @@ class _SkyViewScreenState extends State<SkyViewScreen> {
           ),
         ),
         child: SafeArea(
-          child: _isLoading
+          child: skyState.isLoading
               ? const Center(
                   child: CircularProgressIndicator(color: Colors.white),
                 )
@@ -143,11 +50,11 @@ class _SkyViewScreenState extends State<SkyViewScreen> {
                               });
                             },
                             onTapUp: (details) {
-                              _handleSkyTap(context, _skyObjects, details.localPosition, paintSize);
+                              _handleSkyTap(context, skyState.skyObjects, details.localPosition, paintSize);
                             },
                             child: CustomPaint(
                               painter: _InteractiveSkyPainter(
-                                objects: _skyObjects,
+                                objects: skyState.skyObjects,
                                 cameraOffset: _cameraOffset,
                                 zoomLevel: _zoomLevel,
                                 selectedObject: _selectedObject,
@@ -190,12 +97,6 @@ class _SkyViewScreenState extends State<SkyViewScreen> {
                                         ),
                                       ),
                                       const SizedBox(width: 12),
-                                      if (_isLoading)
-                                        const SizedBox(
-                                          width: 16,
-                                          height: 16,
-                                          child: CircularProgressIndicator(strokeWidth: 2),
-                                        ),
                                     ],
                                   ),
                                 ],
@@ -297,7 +198,7 @@ class _SkyViewScreenState extends State<SkyViewScreen> {
                               ),
                             ),
                           const SizedBox(height: 20),
-                          if (_isUsingFallbackLocation)
+                          if (skyState.isUsingFallbackLocation)
                             Center(
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -342,11 +243,11 @@ class _SkyViewScreenState extends State<SkyViewScreen> {
                                         fontWeight: FontWeight.w500,
                                       ),
                                     ),
-                                    if (_locationStatusMessage != null)
+                                    if (skyState.locationStatusMessage != null)
                                       Padding(
                                         padding: const EdgeInsets.only(top: 6),
                                         child: Text(
-                                          _locationStatusMessage!,
+                                          skyState.locationStatusMessage!,
                                           textAlign: TextAlign.center,
                                           style: const TextStyle(
                                             color: Color(0xFF8AA4C7),
@@ -360,9 +261,11 @@ class _SkyViewScreenState extends State<SkyViewScreen> {
                                       spacing: 8,
                                       runSpacing: 6,
                                       children: [
-                                        if (_canOpenLocationSettings)
+                                        if (skyState.canOpenLocationSettings)
                                           TextButton.icon(
-                                            onPressed: _openLocationSettings,
+                                            onPressed: () => ref
+                                                .read(skyViewControllerProvider.notifier)
+                                                .openLocationSettings(),
                                             icon: const Icon(Icons.settings, size: 16),
                                             label: const Text('Open Settings'),
                                             style: TextButton.styleFrom(
@@ -435,13 +338,6 @@ class _SkyViewScreenState extends State<SkyViewScreen> {
 
   void _openDetail(BuildContext context, CelestialObject object) {
     Navigator.of(context).push(_route(CelestialObjectDetailScreen(object: object)));
-  }
-
-  Future<void> _openLocationSettings() async {
-    final opened = await Geolocator.openAppSettings();
-    if (!opened) {
-      await Geolocator.openLocationSettings();
-    }
   }
 }
 
