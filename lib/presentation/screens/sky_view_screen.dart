@@ -70,23 +70,28 @@ class _SkyViewScreenState extends State<SkyViewScreen> {
                 children: [
                   // Interactive sky canvas
                   Positioned.fill(
-                    child: GestureDetector(
-                      onPanUpdate: (details) {
-                        setState(() {
-                          _cameraOffset += details.delta;
-                        });
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final paintSize = Size(constraints.maxWidth, constraints.maxHeight);
+                        return GestureDetector(
+                          onPanUpdate: (details) {
+                            setState(() {
+                              _cameraOffset += details.delta;
+                            });
+                          },
+                          onTapUp: (details) {
+                            _handleSkyTap(context, objects, details.localPosition, paintSize);
+                          },
+                          child: CustomPaint(
+                            painter: _InteractiveSkyPainter(
+                              objects: objects,
+                              cameraOffset: _cameraOffset,
+                              zoomLevel: _zoomLevel,
+                              selectedObject: _selectedObject,
+                            ),
+                          ),
+                        );
                       },
-                      onTapUp: (details) {
-                        _handleSkyTap(context, objects, details.localPosition);
-                      },
-                      child: CustomPaint(
-                        painter: _InteractiveSkyPainter(
-                          objects: objects,
-                          cameraOffset: _cameraOffset,
-                          zoomLevel: _zoomLevel,
-                          selectedObject: _selectedObject,
-                        ),
-                      ),
                     ),
                   ),
                   Padding(
@@ -248,8 +253,13 @@ class _SkyViewScreenState extends State<SkyViewScreen> {
     );
   }
 
-  void _handleSkyTap(BuildContext context, List<CelestialObject> objects, Offset tapPosition) {
-    final screenSize = MediaQuery.of(context).size;
+  void _handleSkyTap(
+    BuildContext context,
+    List<CelestialObject> objects,
+    Offset tapPosition,
+    Size paintSize,
+  ) {
+    final screenSize = paintSize;
     CelestialObject? tappedObject;
     double closestDistance = double.infinity;
 
