@@ -71,5 +71,9 @@
         <key>NSAllowsLocalNetworking</key>
         <true/>
     </dict>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>We need your location to accurately calculate the positions of celestial objects in your local sky.</string>
+    <key>NSLocationAlwaysUsageDescription</key>
+    <string>We need your location to accurately calculate the positions of celestial objects in your local sky.</string>
 </dict>
 </plist>

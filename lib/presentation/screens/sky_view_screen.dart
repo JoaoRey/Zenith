@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 
 import '../../data/repositories/astronomy_repository_impl.dart';
+import '../../data/services/location_service_impl.dart';
 import '../../domain/entities/celestial_object.dart';
+import '../../domain/entities/device_location.dart';
 import '../../domain/entities/enums.dart';
+import '../../domain/repositories/i_astronomy_repository.dart';
+import '../../domain/services/i_location_service.dart';
 import '../models/celestial_object_ui.dart';
 import 'celestial_object_detail_screen.dart';
 
@@ -16,9 +21,20 @@ class SkyViewScreen extends StatefulWidget {
 
 class _SkyViewScreenState extends State<SkyViewScreen> {
   late final http.Client _httpClient;
-  late final AstronomyRepositoryImpl _repository;
-  late Future<List<CelestialObject>> _skyObjectsFuture;
-  
+  late final ILocationService _locationService;
+  late final IAstronomyRepository _astronomyRepository;
+
+  static const DeviceLocation _fallbackLocation = DeviceLocation(
+    latitude: 41.1784,
+    longitude: -8.5980,
+  );
+
+  List<CelestialObject> _skyObjects = const <CelestialObject>[];
+  bool _isLoading = true;
+  bool _isUsingFallbackLocation = false;
+  String? _locationStatusMessage;
+  bool _canOpenLocationSettings = false;
+
   CelestialObject? _selectedObject;
   Offset _cameraOffset = Offset.zero;
   final double _zoomLevel = 1.0;
@@ -27,8 +43,9 @@ class _SkyViewScreenState extends State<SkyViewScreen> {
   void initState() {
     super.initState();
     _httpClient = http.Client();
-    _repository = AstronomyRepositoryImpl(httpClient: _httpClient);
-    _skyObjectsFuture = _loadSkyObjects();
+    _locationService = LocationServiceImpl();
+    _astronomyRepository = AstronomyRepositoryImpl(httpClient: _httpClient);
+    _initializeSkyData();
   }
 
   @override
@@ -37,14 +54,64 @@ class _SkyViewScreenState extends State<SkyViewScreen> {
     super.dispose();
   }
 
-  Future<List<CelestialObject>> _loadSkyObjects() async {
-    final objects = await _repository.getSkyObjects(
-      latitude: 0.0,
-      longitude: 0.0,
-    );
+  Future<void> _initializeSkyData() async {
+    if (!mounted) {
+      return;
+    }
 
-    objects.sort((left, right) => left.magnitude.compareTo(right.magnitude));
-    return objects;
+    setState(() {
+      _isLoading = true;
+      _isUsingFallbackLocation = false;
+      _locationStatusMessage = null;
+      _canOpenLocationSettings = false;
+    });
+
+    DeviceLocation location;
+
+    try {
+      location = await _locationService.getCurrentLocation();
+    } catch (error) {
+      final message = error.toString();
+      debugPrint('Sky View location lookup failed: $message');
+      location = _fallbackLocation;
+      _isUsingFallbackLocation = true;
+      final normalized = message.toLowerCase();
+      _canOpenLocationSettings = normalized.contains('permanently denied') ||
+          normalized.contains('denied forever') ||
+          normalized.contains('disabled');
+      if (normalized.contains('permanently denied') || normalized.contains('denied forever')) {
+        _locationStatusMessage = 'Permission permanently denied.';
+      } else if (normalized.contains('denied')) {
+        _locationStatusMessage = 'Location permission denied.';
+      } else if (normalized.contains('disabled')) {
+        _locationStatusMessage = 'GPS is turned off.';
+      } else if (normalized.contains('timed out')) {
+        _locationStatusMessage = 'GPS timed out.';
+      } else {
+        _locationStatusMessage = 'Unable to access GPS.';
+      }
+    }
+
+    List<CelestialObject> objects;
+    try {
+      objects = await _astronomyRepository.getSkyObjects(
+        latitude: location.latitude,
+        longitude: location.longitude,
+      );
+      objects.sort((left, right) => left.magnitude.compareTo(right.magnitude));
+    } catch (error) {
+      debugPrint('Sky View astronomy lookup failed: $error');
+      objects = const <CelestialObject>[];
+    }
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _skyObjects = objects;
+      _isLoading = false;
+    });
   }
 
   @override
@@ -59,195 +126,263 @@ class _SkyViewScreenState extends State<SkyViewScreen> {
           ),
         ),
         child: SafeArea(
-          child: FutureBuilder<List<CelestialObject>>(
-            future: _skyObjectsFuture,
-            builder: (context, snapshot) {
-              final isLoading = snapshot.connectionState == ConnectionState.waiting;
-              final objects = snapshot.data ?? const <CelestialObject>[];
-              final featured = _selectedObject;
-
-              return Stack(
-                children: [
-                  // Interactive sky canvas
-                  Positioned.fill(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final paintSize = Size(constraints.maxWidth, constraints.maxHeight);
-                        return GestureDetector(
-                          onPanUpdate: (details) {
-                            setState(() {
-                              _cameraOffset += details.delta;
-                            });
-                          },
-                          onTapUp: (details) {
-                            _handleSkyTap(context, objects, details.localPosition, paintSize);
-                          },
-                          child: CustomPaint(
-                            painter: _InteractiveSkyPainter(
-                              objects: objects,
-                              cameraOffset: _cameraOffset,
-                              zoomLevel: _zoomLevel,
-                              selectedObject: _selectedObject,
+          child: _isLoading
+              ? const Center(
+                  child: CircularProgressIndicator(color: Colors.white),
+                )
+              : Stack(
+                  children: [
+                    Positioned.fill(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final paintSize = Size(constraints.maxWidth, constraints.maxHeight);
+                          return GestureDetector(
+                            onPanUpdate: (details) {
+                              setState(() {
+                                _cameraOffset += details.delta;
+                              });
+                            },
+                            onTapUp: (details) {
+                              _handleSkyTap(context, _skyObjects, details.localPosition, paintSize);
+                            },
+                            child: CustomPaint(
+                              painter: _InteractiveSkyPainter(
+                                objects: _skyObjects,
+                                cameraOffset: _cameraOffset,
+                                zoomLevel: _zoomLevel,
+                                selectedObject: _selectedObject,
+                              ),
                             ),
-                          ),
-                        );
-                      },
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'CELESTIAL MAP',
-                                  style: TextStyle(
-                                    letterSpacing: 2,
-                                    color: Color(0xFF8AA4C7),
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  children: [
-                                    const Text(
-                                      'Zenith',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 28,
-                                        fontWeight: FontWeight.w600,
-                                        fontStyle: FontStyle.italic,
-                                      ),
+                    Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'CELESTIAL MAP',
+                                    style: TextStyle(
+                                      letterSpacing: 2,
+                                      color: Color(0xFF8AA4C7),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
                                     ),
-                                    const SizedBox(width: 12),
-                                    if (isLoading)
-                                      const SizedBox(
-                                        width: 16,
-                                        height: 16,
-                                        child: CircularProgressIndicator(strokeWidth: 2),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
+                                      const Text(
+                                        'Zenith',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 28,
+                                          fontWeight: FontWeight.w600,
+                                          fontStyle: FontStyle.italic,
+                                        ),
                                       ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                            _CompassBadge(),
-                          ],
-                        ),
-                        const SizedBox(height: 24),
-                        const Text(
-                          'Point your device to the sky and explore visible objects.',
-                          style: TextStyle(color: Color(0xFF8B96AA), fontSize: 15),
-                        ),
-                        const Spacer(),
-                        // Featured card shown only when object is selected
-                        if (featured != null)
-                          Center(
-                            child: GestureDetector(
-                              onTap: () => _openDetail(context, featured),
-                              child: Hero(
-                                tag: 'featured-object-${featured.id}',
-                                child: Container(
-                                  width: 220,
-                                  height: 220,
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(28),
-                                    border: Border.all(color: Colors.white.withOpacity(0.08)),
-                                    color: Colors.white.withOpacity(0.03),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: featured.accentColor.withOpacity(0.15),
-                                        blurRadius: 30,
-                                        spreadRadius: 4,
-                                      ),
+                                      const SizedBox(width: 12),
+                                      if (_isLoading)
+                                        const SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(strokeWidth: 2),
+                                        ),
                                     ],
                                   ),
-                                  child: Stack(
-                                    children: [
-                                      Positioned.fill(
-                                        child: CustomPaint(
-                                          painter: _ObjectOrbPainter(featured.accentColor, featured),
+                                ],
+                              ),
+                              _CompassBadge(),
+                            ],
+                          ),
+                          const SizedBox(height: 24),
+                          const Text(
+                            'Point your device to the sky and explore visible objects.',
+                            style: TextStyle(color: Color(0xFF8B96AA), fontSize: 15),
+                          ),
+                          const Spacer(),
+                          if (_selectedObject != null)
+                            Center(
+                              child: GestureDetector(
+                                onTap: () => _openDetail(context, _selectedObject!),
+                                child: Hero(
+                                  tag: 'featured-object-${_selectedObject!.id}',
+                                  child: Container(
+                                    width: 220,
+                                    height: 220,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(28),
+                                      border: Border.all(color: Colors.white.withOpacity(0.08)),
+                                      color: Colors.white.withOpacity(0.03),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: _selectedObject!.accentColor.withOpacity(0.15),
+                                          blurRadius: 30,
+                                          spreadRadius: 4,
                                         ),
-                                      ),
-                                      Positioned(
-                                        top: 16,
-                                        right: 16,
-                                        child: _InfoChip(
-                                          label: 'RIGHT ASC.',
-                                          value: '${featured.rightAscension.toStringAsFixed(1)}°',
-                                          accent: featured.accentColor,
+                                      ],
+                                    ),
+                                    child: Stack(
+                                      children: [
+                                        Positioned.fill(
+                                          child: CustomPaint(
+                                            painter: _ObjectOrbPainter(
+                                              _selectedObject!.accentColor,
+                                              _selectedObject!,
+                                            ),
+                                          ),
                                         ),
-                                      ),
-                                      Positioned(
-                                        left: 16,
-                                        bottom: 16,
-                                        child: _InfoChip(
-                                          label: 'MAGNITUDE',
-                                          value: featured.magnitude.toStringAsFixed(2),
-                                          accent: featured.accentColor,
+                                        Positioned(
+                                          top: 16,
+                                          right: 16,
+                                          child: _InfoChip(
+                                            label: 'RIGHT ASC.',
+                                            value: '${_selectedObject!.rightAscension.toStringAsFixed(1)}°',
+                                            accent: _selectedObject!.accentColor,
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                        Positioned(
+                                          left: 16,
+                                          bottom: 16,
+                                          child: _InfoChip(
+                                            label: 'MAGNITUDE',
+                                            value: _selectedObject!.magnitude.toStringAsFixed(2),
+                                            accent: _selectedObject!.accentColor,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        const SizedBox(height: 28),
-                        // Object info shown only when selected
-                        if (featured != null)
-                          Center(
-                            child: Column(
-                              children: [
-                                Text(
-                                  featured.headline,
-                                  style: TextStyle(
-                                    color: Colors.white.withOpacity(0.8),
-                                    fontSize: 12,
-                                    letterSpacing: 3,
+                          const SizedBox(height: 28),
+                          if (_selectedObject != null)
+                            Center(
+                              child: Column(
+                                children: [
+                                  Text(
+                                    _selectedObject!.headline,
+                                    style: TextStyle(
+                                      color: Colors.white.withOpacity(0.8),
+                                      fontSize: 12,
+                                      letterSpacing: 3,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  featured.name,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 40,
-                                    fontFamily: 'serif',
-                                    height: 1.0,
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    _selectedObject!.name,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 40,
+                                      fontFamily: 'serif',
+                                      height: 1.0,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  featured.shortDescription,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(color: Colors.white.withOpacity(0.38), fontSize: 14),
-                                ),
-                              ],
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    _selectedObject!.shortDescription,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(color: Colors.white.withOpacity(0.38), fontSize: 14),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        const SizedBox(height: 20),
-                        Center(
-                          child: Text(
-                            featured == null
-                                ? 'Drag to explore the sky • Tap an object to focus'
-                                : 'Tap the highlighted object to inspect it',
-                            style: TextStyle(color: Colors.white.withOpacity(0.42), fontSize: 13),
-                          ),
-                        ),
-                      ],
+                          const SizedBox(height: 20),
+                          if (_isUsingFallbackLocation)
+                            Center(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF0F172A).withOpacity(0.92),
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(color: const Color(0xFF7BD7FF).withOpacity(0.28)),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFF7BD7FF).withOpacity(0.12),
+                                      blurRadius: 20,
+                                      spreadRadius: 1,
+                                    ),
+                                  ],
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: const [
+                                        Icon(Icons.location_off, color: Color(0xFF7BD7FF), size: 18),
+                                        SizedBox(width: 8),
+                                        Text(
+                                          'GPS inactive',
+                                          style: TextStyle(
+                                            color: Color(0xFFE6F1FF),
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            letterSpacing: 0.2,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    const Text(
+                                      'Viewing sky from FEUP default location.\nEnable GPS for accuracy.',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: Color(0xFFBFD3EE),
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    if (_locationStatusMessage != null)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 6),
+                                        child: Text(
+                                          _locationStatusMessage!,
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
+                                            color: Color(0xFF8AA4C7),
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ),
+                                    const SizedBox(height: 6),
+                                    Wrap(
+                                      alignment: WrapAlignment.center,
+                                      spacing: 8,
+                                      runSpacing: 6,
+                                      children: [
+                                        if (_canOpenLocationSettings)
+                                          TextButton.icon(
+                                            onPressed: _openLocationSettings,
+                                            icon: const Icon(Icons.settings, size: 16),
+                                            label: const Text('Open Settings'),
+                                            style: TextButton.styleFrom(
+                                              foregroundColor: const Color(0xFF7BD7FF),
+                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                              visualDensity: VisualDensity.compact,
+                                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              );
-            },
-          ),
+                  ],
+                ),
         ),
       ),
     );
@@ -300,6 +435,13 @@ class _SkyViewScreenState extends State<SkyViewScreen> {
 
   void _openDetail(BuildContext context, CelestialObject object) {
     Navigator.of(context).push(_route(CelestialObjectDetailScreen(object: object)));
+  }
+
+  Future<void> _openLocationSettings() async {
+    final opened = await Geolocator.openAppSettings();
+    if (!opened) {
+      await Geolocator.openLocationSettings();
+    }
   }
 }
 
