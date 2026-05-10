@@ -65,6 +65,10 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                             onPanUpdate: (details) {
                               setState(() {
                                 _cameraOffset += details.delta;
+                                // Deselect object when panning
+                                if (_selectedObject != null) {
+                                  _selectedObject = null;
+                                }
                               });
                             },
                             onTapUp: (details) {
@@ -89,6 +93,11 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                           );
                         },
                       ),
+                    ),
+                    Positioned(
+                      top: 16,
+                      right: 20,
+                      child: _CompassBadge(),
                     ),
                     Padding(
                       padding: const EdgeInsets.all(20),
@@ -122,8 +131,6 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                                           fontStyle: FontStyle.italic,
                                         ),
                                       ),
-                                      const SizedBox(width: 12),
-                                      _CompassBadge(),
                                     ],
                                   ),
                                 ],
@@ -169,7 +176,7 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                                         ),
                                         Positioned(
                                           top: 16,
-                                          right: 16,
+                                          left: 16,
                                           child: _InfoChip(
                                             label: 'RIGHT ASC.',
                                             value: '${_selectedObject!.rightAscension.toStringAsFixed(1)}°',
@@ -177,7 +184,7 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                                           ),
                                         ),
                                         Positioned(
-                                          left: 16,
+                                          right: 16,
                                           bottom: 16,
                                           child: _InfoChip(
                                             label: 'MAGNITUDE',
@@ -191,7 +198,7 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                                 ),
                               ),
                             ),
-                          const SizedBox(height: 28),
+                          const SizedBox(height: 20),
                           if (_selectedObject != null)
                             Center(
                               child: Column(
@@ -199,9 +206,9 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                                   Text(
                                     _selectedObject!.headline,
                                     style: TextStyle(
-                                      color: Colors.white.withOpacity(0.8),
-                                      fontSize: 12,
-                                      letterSpacing: 3,
+                                      color: Colors.white.withOpacity(0.6),
+                                      fontSize: 13,
+                                      letterSpacing: 2.5,
                                     ),
                                   ),
                                   const SizedBox(height: 8),
@@ -209,22 +216,25 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                                     _selectedObject!.name,
                                     style: const TextStyle(
                                       color: Colors.white,
-                                      fontSize: 40,
+                                      fontSize: 34,
                                       fontFamily: 'serif',
-                                      height: 1.0,
+                                      height: 1.1,
                                     ),
                                   ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    _selectedObject!.shortDescription,
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(color: Colors.white.withOpacity(0.38), fontSize: 14),
+                                  const SizedBox(height: 10),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                                    child: Text(
+                                      _selectedObject!.shortDescription,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 13, height: 1.4),
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
                           const SizedBox(height: 20),
-                          if (skyState.isUsingFallbackLocation)
+                          if (skyState.isUsingFallbackLocation && _selectedObject == null)
                             Center(
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -347,6 +357,13 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
       setState(() {
         _selectedObject = tappedObject;
       });
+    } else {
+      // Deselect object if tapping on empty space
+      if (_selectedObject != null) {
+        setState(() {
+          _selectedObject = null;
+        });
+      }
     }
   }
 
@@ -386,20 +403,15 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
     final pitchDelta = current.pitch - reference.pitch;
     final rollDelta = _normalizeAngleDelta(current.roll - reference.roll);
 
-    // Apply deadzone: ignore tiny movements
-    final yawClamped = (yawDelta.abs() < 0.5) ? 0.0 : yawDelta;
-    final pitchClamped = (pitchDelta.abs() < 0.5) ? 0.0 : pitchDelta;
-    final rollClamped = (rollDelta.abs() < 0.5) ? 0.0 : rollDelta;
-
     final translated = point + Offset(
-      -(yawClamped / 180.0) * screenSize.width * 0.15,
-      -(pitchClamped / 90.0) * screenSize.height * 0.12,
+      -(yawDelta / 180.0) * screenSize.width * 0.35,
+      -(pitchDelta / 90.0) * screenSize.height * 0.25,
     );
 
     return _rotateAroundCenter(
       translated,
       screenSize,
-      rollClamped * math.pi / 180.0 * 0.08,
+      rollDelta * math.pi / 180.0 * 0.18,
     );
   }
 
