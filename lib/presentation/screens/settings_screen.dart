@@ -1,21 +1,47 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class SettingsScreen extends StatefulWidget {
+import '../providers/auth_provider.dart';
+
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _constellationLabels = true;
   bool _nightMode = true;
   bool _automaticLocation = true;
   double _brightnessThreshold = 6.5;
   bool _northernHemisphere = true;
 
+  Future<void> _signOut() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF1A2235),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('Sign Out', style: TextStyle(color: Colors.white)),
+        content: Text('Are you sure you want to sign out?', style: TextStyle(color: Colors.white.withOpacity(0.7))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false),
+            child: Text('Cancel', style: TextStyle(color: Colors.white.withOpacity(0.5)))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Sign Out', style: TextStyle(color: Color(0xFFFF6B6B)))),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(authRepositoryProvider).signOut();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final user = ref.watch(currentUserProvider);
+
     return Scaffold(
       backgroundColor: const Color(0xFF0A0F1A),
       body: SafeArea(
@@ -36,6 +62,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 style: TextStyle(color: Colors.white.withOpacity(0.4), letterSpacing: 3, fontSize: 11),
               ),
               const SizedBox(height: 24),
+
+              // User profile card
+              if (user != null) ...[
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.04),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFF78DFFF).withOpacity(0.12)),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 48, height: 48,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: const LinearGradient(colors: [Color(0xFF78DFFF), Color(0xFF6C63FF)]),
+                        ),
+                        child: Center(child: Text(
+                          user.name.isNotEmpty ? user.name[0].toUpperCase() : '?',
+                          style: const TextStyle(color: Color(0xFF060B15), fontSize: 20, fontWeight: FontWeight.w700),
+                        )),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(user.name, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 2),
+                          Text(user.email, style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 13)),
+                        ],
+                      )),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+              ],
+
               _SectionCard(
                 title: 'Instrument alignment',
                 child: Column(
@@ -135,6 +199,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 18),
+
+              // Sign-out button
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: OutlinedButton.icon(
+                  onPressed: _signOut,
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(color: const Color(0xFFFF6B6B).withOpacity(0.35)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    foregroundColor: const Color(0xFFFF6B6B),
+                  ),
+                  icon: const Icon(Icons.logout, size: 20),
+                  label: const Text('Sign Out', style: TextStyle(fontWeight: FontWeight.w600)),
+                ),
+              ),
+              const SizedBox(height: 18),
+
               Container(
                 height: 90,
                 decoration: BoxDecoration(

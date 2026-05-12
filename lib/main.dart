@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'firebase_options.dart';
 
-import 'presentation/zenith_home.dart';
+import 'presentation/auth_gate.dart';
 
 void main() async {
     WidgetsFlutterBinding.ensureInitialized();
@@ -41,7 +41,7 @@ class MyApp extends StatelessWidget {
             ),
             useMaterial3: true,
         ),
-            home: const ZenithHome(),
+            home: const AuthGate(),
         );
     }
 }
