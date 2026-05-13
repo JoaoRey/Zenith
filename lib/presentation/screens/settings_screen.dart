@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/entities/app_user.dart';
 import '../providers/auth_provider.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
@@ -68,34 +69,94 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               // User profile card or authentication section
               if (user != null) ...[
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.04),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Colors.white.withValues(alpha: 0.06),
+                        const Color(0xFF78DFFF).withValues(alpha: 0.06),
+                      ],
+                    ),
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xFF78DFFF).withValues(alpha: 0.12)),
+                    border: Border.all(color: const Color(0xFF78DFFF).withValues(alpha: 0.16)),
                   ),
                   child: Row(
                     children: [
                       Container(
-                        width: 48, height: 48,
+                        width: 52,
+                        height: 52,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          gradient: const LinearGradient(colors: [Color(0xFF78DFFF), Color(0xFF6C63FF)]),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFF78DFFF), Color(0xFF6C63FF)],
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF78DFFF).withValues(alpha: 0.18),
+                              blurRadius: 18,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
                         ),
-                        child: Center(child: Text(
-                          user.name.isNotEmpty ? user.name[0].toUpperCase() : '?',
-                          style: const TextStyle(color: Color(0xFF060B15), fontSize: 20, fontWeight: FontWeight.w700),
-                        )),
+                        child: Center(
+                          child: Text(
+                            _userInitial(user),
+                            style: const TextStyle(
+                              color: Color(0xFF060B15),
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
                       ),
                       const SizedBox(width: 14),
-                      Expanded(child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(user.name, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
-                          const SizedBox(height: 2),
-                          Text(user.email, style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 13)),
-                        ],
-                      )),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _displayName(user),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                height: 1.1,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              user.email,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: Colors.white.withValues(alpha: 0.58), fontSize: 13),
+                            ),
+                            const SizedBox(height: 10),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.06),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                              ),
+                              child: Text(
+                                _formatCreatedAt(user.createdAt),
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.75),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: 0.4,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -157,6 +218,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           child: const Text('Create Account', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                         ),
                       ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 48,
+                          child: ElevatedButton.icon(
+                            onPressed: () async {
+                              try {
+                                await ref.read(authRepositoryProvider).signInWithGoogle();
+                                if (mounted) {
+                                  Navigator.of(context).popUntil((route) => route.isFirst);
+                                }
+                              } catch (e) {
+                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+                              }
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: const Color(0xFF071018),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            ),
+                            icon: const Icon(Icons.login),
+                            label: const Text('Continue with Google', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -306,6 +391,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     );
   }
+}
+
+String _displayName(AppUser user) {
+  final rawName = user.name.isNotEmpty
+      ? user.name
+      : (user.email.contains('@') ? user.email.split('@').first : user.email);
+  if (rawName.isEmpty) return 'Guest';
+  return rawName[0].toUpperCase() + rawName.substring(1);
+}
+
+String _userInitial(AppUser user) {
+  final name = _displayName(user);
+  return name.isNotEmpty ? name[0].toUpperCase() : '?';
+}
+
+String _formatCreatedAt(DateTime? createdAt) {
+  if (createdAt == null) return 'Created date unavailable';
+
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  return 'Created ${createdAt.day} ${months[createdAt.month - 1]} ${createdAt.year}';
 }
 
 class _SectionCard extends StatelessWidget {

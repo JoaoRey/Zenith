@@ -42,6 +42,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         email: _emailCtl.text.trim(),
         password: _passCtl.text,
       );
+      if (mounted) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
     } catch (e) {
       setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
     } finally {
