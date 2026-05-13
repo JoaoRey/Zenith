@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../domain/entities/app_user.dart';
 import '../../domain/repositories/i_auth_repository.dart';
@@ -22,6 +23,7 @@ class AuthRepositoryImpl implements IAuthRepository {
       id: user.uid,
       name: user.displayName ?? '',
       email: user.email ?? '',
+      createdAt: user.metadata.creationTime,
     );
   }
 
@@ -63,6 +65,7 @@ class AuthRepositoryImpl implements IAuthRepository {
         id: user.uid,
         name: displayName,
         email: email,
+        createdAt: user.metadata.creationTime,
       );
     } on FirebaseAuthException catch (e) {
       throw _mapFirebaseAuthException(e);
@@ -89,6 +92,7 @@ class AuthRepositoryImpl implements IAuthRepository {
         id: user.uid,
         name: user.displayName ?? '',
         email: user.email ?? '',
+        createdAt: user.metadata.creationTime,
       );
     } on FirebaseAuthException catch (e) {
       throw _mapFirebaseAuthException(e);
@@ -106,6 +110,43 @@ class AuthRepositoryImpl implements IAuthRepository {
       await _auth.sendPasswordResetEmail(email: email);
     } on FirebaseAuthException catch (e) {
       throw _mapFirebaseAuthException(e);
+    }
+  }
+
+  @override
+  Future<AppUser> signInWithGoogle() async {
+    try {
+      final googleUser = await GoogleSignIn().signIn();
+      if (googleUser == null) throw Exception('Google sign-in cancelled.');
+
+      final googleAuth = await googleUser.authentication;
+      final credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+
+      final userCredential = await _auth.signInWithCredential(credential);
+      final user = userCredential.user;
+      if (user == null) throw Exception('Authentication failed.');
+
+      // Persist or merge user profile to Firestore.
+      await _firestore.collection('users').doc(user.uid).set({
+        'uid': user.uid,
+        'displayName': user.displayName ?? googleUser.displayName ?? '',
+        'email': user.email ?? googleUser.email,
+        'lastLogin': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+      return AppUser(
+        id: user.uid,
+        name: user.displayName ?? googleUser.displayName ?? '',
+        email: user.email ?? googleUser.email ?? '',
+        createdAt: user.metadata.creationTime,
+      );
+    } on FirebaseAuthException catch (e) {
+      throw _mapFirebaseAuthException(e);
+    } catch (e) {
+      throw Exception(e.toString());
     }
   }
 
