@@ -7,8 +7,10 @@ import '../../data/repositories/astronomy_repository_impl.dart';
 import '../../data/services/location_service_impl.dart';
 import '../../domain/entities/celestial_object.dart';
 import '../../domain/entities/device_location.dart';
+import '../../domain/entities/device_orientation.dart';
 import '../../domain/repositories/i_astronomy_repository.dart';
 import '../../domain/services/i_location_service.dart';
+import 'motion_provider.dart';
 
 class SkyViewState {
     const SkyViewState({
@@ -17,6 +19,7 @@ class SkyViewState {
         required this.isUsingFallbackLocation,
         required this.locationStatusMessage,
         required this.canOpenLocationSettings,
+        required this.deviceOrientation,
     });
 
     final bool isLoading;
@@ -24,6 +27,7 @@ class SkyViewState {
     final bool isUsingFallbackLocation;
     final String? locationStatusMessage;
     final bool canOpenLocationSettings;
+    final DeviceOrientation? deviceOrientation;
 
     static const _unset = Object();
 
@@ -33,6 +37,7 @@ class SkyViewState {
         bool? isUsingFallbackLocation,
         Object? locationStatusMessage = _unset,
         bool? canOpenLocationSettings,
+        Object? deviceOrientation = _unset,
     }) {
         return SkyViewState(
         isLoading: isLoading ?? this.isLoading,
@@ -44,6 +49,9 @@ class SkyViewState {
             : locationStatusMessage as String?,
         canOpenLocationSettings:
             canOpenLocationSettings ?? this.canOpenLocationSettings,
+        deviceOrientation: deviceOrientation == _unset
+            ? this.deviceOrientation
+            : deviceOrientation as DeviceOrientation?,
         );
     }
 
@@ -54,6 +62,7 @@ class SkyViewState {
             isUsingFallbackLocation: false,
             locationStatusMessage: null,
             canOpenLocationSettings: false,
+            deviceOrientation: null,
         );
     }
 }
@@ -79,6 +88,10 @@ class SkyViewController extends Notifier<SkyViewState> {
 
             _locationService = LocationServiceImpl();
             _astronomyRepository = AstronomyRepositoryImpl(httpClient: _httpClient);
+
+            ref.listen(deviceOrientationProvider, (previous, next) {
+                state = state.copyWith(deviceOrientation: next.asData?.value);
+            });
 
             Future.microtask(_initialize);
         }

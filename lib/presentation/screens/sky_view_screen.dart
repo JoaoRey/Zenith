@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/entities/celestial_object.dart';
+import '../../domain/entities/device_orientation.dart';
 import '../../domain/entities/enums.dart';
 import '../models/celestial_object_ui.dart';
 import '../providers/sky_view_controller.dart';
@@ -18,10 +21,25 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
   CelestialObject? _selectedObject;
   Offset _cameraOffset = Offset.zero;
   final double _zoomLevel = 1.0;
+  DeviceOrientation? _referenceOrientation;
+  bool _hasScheduledInitialReference = false;
 
   @override
   Widget build(BuildContext context) {
     final skyState = ref.watch(skyViewControllerProvider);
+    final deviceOrientation = skyState.deviceOrientation;
+
+    if (!_hasScheduledInitialReference && _referenceOrientation == null && deviceOrientation != null) {
+      _hasScheduledInitialReference = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _referenceOrientation != null || skyState.deviceOrientation == null) {
+          return;
+        }
+        setState(() {
+          _referenceOrientation = skyState.deviceOrientation;
+        });
+      });
+    }
 
     return Scaffold(
       body: Container(
@@ -47,10 +65,20 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                             onPanUpdate: (details) {
                               setState(() {
                                 _cameraOffset += details.delta;
+                                // Deselect object when panning
+                                if (_selectedObject != null) {
+                                  _selectedObject = null;
+                                }
                               });
                             },
                             onTapUp: (details) {
-                              _handleSkyTap(context, skyState.skyObjects, details.localPosition, paintSize);
+                              _handleSkyTap(
+                                context,
+                                skyState.skyObjects,
+                                details.localPosition,
+                                paintSize,
+                                deviceOrientation,
+                              );
                             },
                             child: CustomPaint(
                               painter: _InteractiveSkyPainter(
@@ -58,11 +86,18 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                                 cameraOffset: _cameraOffset,
                                 zoomLevel: _zoomLevel,
                                 selectedObject: _selectedObject,
+                                deviceOrientation: deviceOrientation,
+                                referenceOrientation: _referenceOrientation,
                               ),
                             ),
                           );
                         },
                       ),
+                    ),
+                    Positioned(
+                      top: 16,
+                      right: 20,
+                      child: _CompassBadge(),
                     ),
                     Padding(
                       padding: const EdgeInsets.all(20),
@@ -96,12 +131,10 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                                           fontStyle: FontStyle.italic,
                                         ),
                                       ),
-                                      const SizedBox(width: 12),
                                     ],
                                   ),
                                 ],
                               ),
-                              _CompassBadge(),
                             ],
                           ),
                           const SizedBox(height: 24),
@@ -143,7 +176,7 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                                         ),
                                         Positioned(
                                           top: 16,
-                                          right: 16,
+                                          left: 16,
                                           child: _InfoChip(
                                             label: 'RIGHT ASC.',
                                             value: '${_selectedObject!.rightAscension.toStringAsFixed(1)}°',
@@ -151,7 +184,7 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                                           ),
                                         ),
                                         Positioned(
-                                          left: 16,
+                                          right: 16,
                                           bottom: 16,
                                           child: _InfoChip(
                                             label: 'MAGNITUDE',
@@ -165,7 +198,7 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                                 ),
                               ),
                             ),
-                          const SizedBox(height: 28),
+                          const SizedBox(height: 20),
                           if (_selectedObject != null)
                             Center(
                               child: Column(
@@ -173,9 +206,9 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                                   Text(
                                     _selectedObject!.headline,
                                     style: TextStyle(
-                                      color: Colors.white.withOpacity(0.8),
-                                      fontSize: 12,
-                                      letterSpacing: 3,
+                                      color: Colors.white.withOpacity(0.6),
+                                      fontSize: 13,
+                                      letterSpacing: 2.5,
                                     ),
                                   ),
                                   const SizedBox(height: 8),
@@ -183,22 +216,25 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                                     _selectedObject!.name,
                                     style: const TextStyle(
                                       color: Colors.white,
-                                      fontSize: 40,
+                                      fontSize: 34,
                                       fontFamily: 'serif',
-                                      height: 1.0,
+                                      height: 1.1,
                                     ),
                                   ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    _selectedObject!.shortDescription,
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(color: Colors.white.withOpacity(0.38), fontSize: 14),
+                                  const SizedBox(height: 10),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                                    child: Text(
+                                      _selectedObject!.shortDescription,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 13, height: 1.4),
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
                           const SizedBox(height: 20),
-                          if (skyState.isUsingFallbackLocation)
+                          if (skyState.isUsingFallbackLocation && _selectedObject == null)
                             Center(
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -256,27 +292,20 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                                         ),
                                       ),
                                     const SizedBox(height: 6),
-                                    Wrap(
-                                      alignment: WrapAlignment.center,
-                                      spacing: 8,
-                                      runSpacing: 6,
-                                      children: [
-                                        if (skyState.canOpenLocationSettings)
-                                          TextButton.icon(
-                                            onPressed: () => ref
-                                                .read(skyViewControllerProvider.notifier)
-                                                .openLocationSettings(),
-                                            icon: const Icon(Icons.settings, size: 16),
-                                            label: const Text('Open Settings'),
-                                            style: TextButton.styleFrom(
-                                              foregroundColor: const Color(0xFF7BD7FF),
-                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                              visualDensity: VisualDensity.compact,
-                                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                            ),
-                                          ),
-                                      ],
-                                    ),
+                                    if (skyState.canOpenLocationSettings)
+                                      TextButton.icon(
+                                        onPressed: () => ref
+                                            .read(skyViewControllerProvider.notifier)
+                                            .openLocationSettings(),
+                                        icon: const Icon(Icons.settings, size: 16),
+                                        label: const Text('Open Settings'),
+                                        style: TextButton.styleFrom(
+                                          foregroundColor: const Color(0xFF7BD7FF),
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                          visualDensity: VisualDensity.compact,
+                                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                      ),
                                   ],
                                 ),
                               ),
@@ -296,13 +325,19 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
     List<CelestialObject> objects,
     Offset tapPosition,
     Size paintSize,
+    DeviceOrientation? deviceOrientation,
   ) {
     final screenSize = paintSize;
     CelestialObject? tappedObject;
     double closestDistance = double.infinity;
 
     for (final obj in objects) {
-      final screenPos = _raDecToScreen(obj.rightAscension, obj.declination, screenSize);
+      final screenPos = _raDecToScreen(
+        obj.rightAscension,
+        obj.declination,
+        screenSize,
+        deviceOrientation: deviceOrientation,
+      );
       final distance = (screenPos - tapPosition).distance;
       
       // Calculate visual radius based on magnitude
@@ -322,18 +357,90 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
       setState(() {
         _selectedObject = tappedObject;
       });
+    } else {
+      // Deselect object if tapping on empty space
+      if (_selectedObject != null) {
+        setState(() {
+          _selectedObject = null;
+        });
+      }
     }
   }
 
-  Offset _raDecToScreen(double ra, double dec, Size screenSize) {
-    // Simple equirectangular projection
+  Offset _raDecToScreen(
+    double ra,
+    double dec,
+    Size screenSize, {
+    DeviceOrientation? deviceOrientation,
+  }) {
+    // Simple equirectangular projection.
     // RA: 0-360 degrees → horizontal (0 to width)
     // Dec: -90 to 90 degrees → vertical (0 to height)
-    
-    final x = (ra / 360.0) * screenSize.width + _cameraOffset.dx;
-    final y = ((90.0 - dec) / 180.0) * screenSize.height + _cameraOffset.dy;
-    
-    return Offset(x, y);
+    final base = Offset(
+      (ra / 360.0) * screenSize.width + _cameraOffset.dx,
+      ((90.0 - dec) / 180.0) * screenSize.height + _cameraOffset.dy,
+    );
+
+    return _applyMotionTransform(
+      base,
+      screenSize,
+      deviceOrientation,
+      _referenceOrientation,
+    );
+  }
+
+  Offset _applyMotionTransform(
+    Offset point,
+    Size screenSize,
+    DeviceOrientation? current,
+    DeviceOrientation? reference,
+  ) {
+    if (current == null || reference == null) {
+      return point;
+    }
+
+    final yawDelta = _normalizeAngleDelta(current.yaw - reference.yaw);
+    final pitchDelta = current.pitch - reference.pitch;
+    final rollDelta = _normalizeAngleDelta(current.roll - reference.roll);
+
+    final translated = point + Offset(
+      -(yawDelta / 180.0) * screenSize.width * 0.35,
+      -(pitchDelta / 90.0) * screenSize.height * 0.25,
+    );
+
+    return _rotateAroundCenter(
+      translated,
+      screenSize,
+      rollDelta * math.pi / 180.0 * 0.18,
+    );
+  }
+
+  Offset _rotateAroundCenter(Offset point, Size screenSize, double angleRadians) {
+    if (angleRadians == 0.0) {
+      return point;
+    }
+
+    final center = Offset(screenSize.width / 2, screenSize.height / 2);
+    final vector = point - center;
+    final cosAngle = math.cos(angleRadians);
+    final sinAngle = math.sin(angleRadians);
+
+    final rotated = Offset(
+      (vector.dx * cosAngle) - (vector.dy * sinAngle),
+      (vector.dx * sinAngle) + (vector.dy * cosAngle),
+    );
+
+    return center + rotated;
+  }
+
+  double _normalizeAngleDelta(double value) {
+    var normalized = value % 360.0;
+    if (normalized > 180.0) {
+      normalized -= 360.0;
+    } else if (normalized < -180.0) {
+      normalized += 360.0;
+    }
+    return normalized;
   }
 
   void _openDetail(BuildContext context, CelestialObject object) {
@@ -364,13 +471,40 @@ class _CompassBadge extends StatelessWidget {
       height: 58,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        color: Colors.white.withOpacity(0.03),
-        border: Border.all(color: Colors.white.withOpacity(0.08)),
+        color: Colors.white.withOpacity(0.05),
+        border: Border.all(color: Colors.white.withOpacity(0.12)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF90D6FF).withOpacity(0.15),
+            blurRadius: 12,
+            spreadRadius: 1,
+          ),
+        ],
       ),
-      child: const Center(
-        child: Text(
-          'N',
-          style: TextStyle(color: Color(0xFF90D6FF), fontWeight: FontWeight.w700, letterSpacing: 2),
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: const [
+            Text(
+              'N',
+              style: TextStyle(
+                color: Color(0xFF90D6FF),
+                fontWeight: FontWeight.w700,
+                letterSpacing: 2,
+                fontSize: 18,
+              ),
+            ),
+            SizedBox(height: 2),
+            Text(
+              'TAP',
+              style: TextStyle(
+                color: Color(0xFF90D6FF),
+                fontSize: 8,
+                fontWeight: FontWeight.w500,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -464,12 +598,16 @@ class _InteractiveSkyPainter extends CustomPainter {
     required this.cameraOffset,
     required this.zoomLevel,
     required this.selectedObject,
+    required this.deviceOrientation,
+    required this.referenceOrientation,
   });
 
   final List<CelestialObject> objects;
   final Offset cameraOffset;
   final double zoomLevel;
   final CelestialObject? selectedObject;
+  final DeviceOrientation? deviceOrientation;
+  final DeviceOrientation? referenceOrientation;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -524,14 +662,62 @@ class _InteractiveSkyPainter extends CustomPainter {
 
   Offset _raDecToScreen(double ra, double dec, Size screenSize) {
     // Simple equirectangular projection
-    final x = (ra / 360.0) * screenSize.width + cameraOffset.dx;
-    final y = ((90.0 - dec) / 180.0) * screenSize.height + cameraOffset.dy;
-    return Offset(x, y);
+    final base = Offset(
+      (ra / 360.0) * screenSize.width + cameraOffset.dx,
+      ((90.0 - dec) / 180.0) * screenSize.height + cameraOffset.dy,
+    );
+
+    return _applyMotionTransform(base, screenSize);
+  }
+
+  Offset _applyMotionTransform(Offset point, Size screenSize) {
+    if (deviceOrientation == null || referenceOrientation == null) {
+      return point;
+    }
+
+    final yawDelta = _normalizeAngleDelta(deviceOrientation!.yaw - referenceOrientation!.yaw);
+    final pitchDelta = deviceOrientation!.pitch - referenceOrientation!.pitch;
+    final rollDelta = _normalizeAngleDelta(deviceOrientation!.roll - referenceOrientation!.roll);
+
+    final translated = point + Offset(
+      -(yawDelta / 180.0) * screenSize.width * 0.35,
+      -(pitchDelta / 90.0) * screenSize.height * 0.25,
+    );
+
+    return _rotateAroundCenter(translated, screenSize, rollDelta * math.pi / 180.0 * 0.18);
+  }
+
+  Offset _rotateAroundCenter(Offset point, Size screenSize, double angleRadians) {
+    if (angleRadians == 0.0) {
+      return point;
+    }
+
+    final center = Offset(screenSize.width / 2, screenSize.height / 2);
+    final vector = point - center;
+    final cosAngle = math.cos(angleRadians);
+    final sinAngle = math.sin(angleRadians);
+
+    return center + Offset(
+      (vector.dx * cosAngle) - (vector.dy * sinAngle),
+      (vector.dx * sinAngle) + (vector.dy * cosAngle),
+    );
+  }
+
+  double _normalizeAngleDelta(double value) {
+    var normalized = value % 360.0;
+    if (normalized > 180.0) {
+      normalized -= 360.0;
+    } else if (normalized < -180.0) {
+      normalized += 360.0;
+    }
+    return normalized;
   }
 
   @override
   bool shouldRepaint(covariant _InteractiveSkyPainter oldDelegate) =>
       oldDelegate.cameraOffset != cameraOffset ||
       oldDelegate.selectedObject != selectedObject ||
-      oldDelegate.objects.length != objects.length;
+      oldDelegate.objects.length != objects.length ||
+      oldDelegate.deviceOrientation != deviceOrientation ||
+      oldDelegate.referenceOrientation != referenceOrientation;
 }
