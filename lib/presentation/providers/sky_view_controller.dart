@@ -20,6 +20,9 @@ class SkyViewState {
         required this.locationStatusMessage,
         required this.canOpenLocationSettings,
         required this.deviceOrientation,
+        required this.userLat,
+        required this.userLon,
+        required this.ntpTimeOffset,
     });
 
     final bool isLoading;
@@ -28,6 +31,9 @@ class SkyViewState {
     final String? locationStatusMessage;
     final bool canOpenLocationSettings;
     final DeviceOrientation? deviceOrientation;
+    final double userLat;
+    final double userLon;
+    final Duration ntpTimeOffset;
 
     static const _unset = Object();
 
@@ -38,6 +44,9 @@ class SkyViewState {
         Object? locationStatusMessage = _unset,
         bool? canOpenLocationSettings,
         Object? deviceOrientation = _unset,
+        double? userLat,
+        double? userLon,
+        Duration? ntpTimeOffset,
     }) {
         return SkyViewState(
         isLoading: isLoading ?? this.isLoading,
@@ -52,6 +61,9 @@ class SkyViewState {
         deviceOrientation: deviceOrientation == _unset
             ? this.deviceOrientation
             : deviceOrientation as DeviceOrientation?,
+        userLat: userLat ?? this.userLat,
+        userLon: userLon ?? this.userLon,
+        ntpTimeOffset: ntpTimeOffset ?? this.ntpTimeOffset,
         );
     }
 
@@ -63,6 +75,9 @@ class SkyViewState {
             locationStatusMessage: null,
             canOpenLocationSettings: false,
             deviceOrientation: null,
+            userLat: 41.1784, // FEUP Default
+            userLon: -8.5980, // FEUP Default
+            ntpTimeOffset: Duration.zero,
         );
     }
 }
@@ -153,12 +168,17 @@ class SkyViewController extends Notifier<SkyViewState> {
             return;
         }
 
+        final currentNtpOffset = Duration.zero;
+
         state = state.copyWith(
             isLoading: false,
             skyObjects: objects,
             isUsingFallbackLocation: usingFallback,
             locationStatusMessage: statusMessage,
             canOpenLocationSettings: canOpenSettings,
+            userLat: location.latitude,
+            userLon: location.longitude,
+            ntpTimeOffset: currentNtpOffset,
         );
     }
 
