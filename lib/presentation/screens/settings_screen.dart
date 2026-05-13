@@ -26,10 +26,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         backgroundColor: const Color(0xFF1A2235),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: const Text('Sign Out', style: TextStyle(color: Colors.white)),
-        content: Text('Are you sure you want to sign out?', style: TextStyle(color: Colors.white.withOpacity(0.7))),
+        content: Text('Are you sure you want to sign out?', style: TextStyle(color: Colors.white.withValues(alpha: 0.7))),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false),
-            child: Text('Cancel', style: TextStyle(color: Colors.white.withOpacity(0.5)))),
+            child: Text('Cancel', style: TextStyle(color: Colors.white.withValues(alpha: 0.5)))),
           TextButton(onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Sign Out', style: TextStyle(color: Color(0xFFFF6B6B)))),
         ],
@@ -61,7 +61,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               Text(
                 'SETTINGS',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white.withOpacity(0.4), letterSpacing: 3, fontSize: 11),
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.4), letterSpacing: 3, fontSize: 11),
               ),
               const SizedBox(height: 24),
 
@@ -70,9 +70,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.04),
+                    color: Colors.white.withValues(alpha: 0.04),
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xFF78DFFF).withOpacity(0.12)),
+                    border: Border.all(color: const Color(0xFF78DFFF).withValues(alpha: 0.12)),
                   ),
                   child: Row(
                     children: [
@@ -93,7 +93,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         children: [
                           Text(user.name, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
                           const SizedBox(height: 2),
-                          Text(user.email, style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 13)),
+                          Text(user.email, style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 13)),
                         ],
                       )),
                     ],
@@ -105,9 +105,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF78DFFF).withOpacity(0.08),
+                    color: const Color(0xFF78DFFF).withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xFF78DFFF).withOpacity(0.2)),
+                    border: Border.all(color: const Color(0xFF78DFFF).withValues(alpha: 0.2)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -119,7 +119,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       const SizedBox(height: 8),
                       Text(
                         'Log in or register to save your favorites and preferences across devices.',
-                        style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 14, height: 1.5),
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 14, height: 1.5),
                       ),
                       const SizedBox(height: 16),
                       SizedBox(
@@ -150,7 +150,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             );
                           },
                           style: OutlinedButton.styleFrom(
-                            side: BorderSide(color: const Color(0xFF78DFFF).withOpacity(0.4)),
+                            side: BorderSide(color: const Color(0xFF78DFFF).withValues(alpha: 0.4)),
                             foregroundColor: const Color(0xFF78DFFF),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                           ),
@@ -198,14 +198,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Constellation Labels', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                      subtitle: Text('Identify celestial patterns', style: TextStyle(color: Colors.white.withOpacity(0.45))),
+                      subtitle: Text('Identify celestial patterns', style: TextStyle(color: Colors.white.withValues(alpha: 0.45))),
                       value: _constellationLabels,
                       onChanged: (value) => setState(() => _constellationLabels = value),
                     ),
                     const SizedBox(height: 8),
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: Text('Star Brightness Threshold', style: TextStyle(color: Colors.white.withOpacity(0.8), fontWeight: FontWeight.w600)),
+                      child: Text('Star Brightness Threshold', style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontWeight: FontWeight.w600)),
                     ),
                     const SizedBox(height: 8),
                     Row(
@@ -225,7 +225,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     const SizedBox(height: 8),
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: Text('Hemisphere', style: TextStyle(color: Colors.white.withOpacity(0.8), fontWeight: FontWeight.w600)),
+                      child: Text('Hemisphere', style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontWeight: FontWeight.w600)),
                     ),
                     const SizedBox(height: 10),
                     SegmentedButton<bool>(
@@ -247,14 +247,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Night Mode', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                      subtitle: Text('Deep red tint for scotopic vision', style: TextStyle(color: Colors.white.withOpacity(0.45))),
+                      subtitle: Text('Deep red tint for scotopic vision', style: TextStyle(color: Colors.white.withValues(alpha: 0.45))),
                       value: _nightMode,
                       onChanged: (value) => setState(() => _nightMode = value),
                     ),
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Automatic Location', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                      subtitle: Text('Sync coordinates with GPS', style: TextStyle(color: Colors.white.withOpacity(0.45))),
+                      subtitle: Text('Sync coordinates with GPS', style: TextStyle(color: Colors.white.withValues(alpha: 0.45))),
                       value: _automaticLocation,
                       onChanged: (value) => setState(() => _automaticLocation = value),
                     ),
@@ -271,7 +271,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   child: OutlinedButton.icon(
                     onPressed: _signOut,
                     style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: const Color(0xFFFF6B6B).withOpacity(0.35)),
+                      side: BorderSide(color: const Color(0xFFFF6B6B).withValues(alpha: 0.35)),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       foregroundColor: const Color(0xFFFF6B6B),
                     ),
@@ -285,7 +285,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               Container(
                 height: 90,
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.03),
+                  color: Colors.white.withValues(alpha: 0.03),
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: Align(
@@ -295,7 +295,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     height: 12,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(12),
-                      gradient: LinearGradient(colors: [Colors.white.withOpacity(0.02), const Color(0xFF78DFFF).withOpacity(0.14), Colors.white.withOpacity(0.02)]),
+                      gradient: LinearGradient(colors: [Colors.white.withValues(alpha: 0.02), const Color(0xFF78DFFF).withValues(alpha: 0.14), Colors.white.withValues(alpha: 0.02)]),
                     ),
                   ),
                 ),
@@ -319,9 +319,9 @@ class _SectionCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.04),
+        color: Colors.white.withValues(alpha: 0.04),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -351,7 +351,7 @@ class _FeatureBlock extends StatelessWidget {
           width: 48,
           height: 48,
           decoration: BoxDecoration(
-            color: const Color(0xFF78DFFF).withOpacity(0.14),
+            color: const Color(0xFF78DFFF).withValues(alpha: 0.14),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Icon(icon, color: const Color(0xFF78DFFF)),
@@ -363,7 +363,7 @@ class _FeatureBlock extends StatelessWidget {
             children: [
               Text(title, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
-              Text(description, style: TextStyle(color: Colors.white.withOpacity(0.55), height: 1.4)),
+              Text(description, style: TextStyle(color: Colors.white.withValues(alpha: 0.55), height: 1.4)),
             ],
           ),
         ),
