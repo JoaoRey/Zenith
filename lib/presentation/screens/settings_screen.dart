@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/auth_provider.dart';
+import 'login_screen.dart';
+import 'register_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -63,7 +65,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               const SizedBox(height: 24),
 
-              // User profile card
+              // User profile card or authentication section
               if (user != null) ...[
                 Container(
                   padding: const EdgeInsets.all(16),
@@ -94,6 +96,67 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           Text(user.email, style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 13)),
                         ],
                       )),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+              ] else ...[
+                // Authentication section when user is not logged in
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF78DFFF).withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFF78DFFF).withOpacity(0.2)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Save Your Progress',
+                        style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Log in or register to save your favorites and preferences across devices.',
+                        style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 14, height: 1.5),
+                      ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => const LoginScreen()),
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF78DFFF),
+                            foregroundColor: const Color(0xFF071018),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          child: const Text('Log In', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: OutlinedButton(
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => const RegisterScreen()),
+                            );
+                          },
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(color: const Color(0xFF78DFFF).withOpacity(0.4)),
+                            foregroundColor: const Color(0xFF78DFFF),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          child: const Text('Create Account', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -200,22 +263,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               const SizedBox(height: 18),
 
-              // Sign-out button
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: OutlinedButton.icon(
-                  onPressed: _signOut,
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: const Color(0xFFFF6B6B).withOpacity(0.35)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    foregroundColor: const Color(0xFFFF6B6B),
+              // Sign-out button (only show if logged in)
+              if (user != null) ...[
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: OutlinedButton.icon(
+                    onPressed: _signOut,
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: const Color(0xFFFF6B6B).withOpacity(0.35)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      foregroundColor: const Color(0xFFFF6B6B),
+                    ),
+                    icon: const Icon(Icons.logout, size: 20),
+                    label: const Text('Sign Out', style: TextStyle(fontWeight: FontWeight.w600)),
                   ),
-                  icon: const Icon(Icons.logout, size: 20),
-                  label: const Text('Sign Out', style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
-              ),
-              const SizedBox(height: 18),
+                const SizedBox(height: 18),
+              ],
 
               Container(
                 height: 90,

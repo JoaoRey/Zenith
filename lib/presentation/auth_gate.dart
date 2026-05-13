@@ -5,8 +5,9 @@ import 'providers/auth_provider.dart';
 import 'zenith_home.dart';
 import 'screens/login_screen.dart';
 
-/// Routes to [LoginScreen] when signed out, or [ZenithHome] when authenticated.
+/// Routes to [ZenithHome] regardless of authentication status.
 /// Shows a themed loading state while auth state is being resolved.
+/// Authentication is now optional and can be done from the Settings screen.
 class AuthGate extends ConsumerWidget {
   const AuthGate({super.key});
 
@@ -16,11 +17,8 @@ class AuthGate extends ConsumerWidget {
 
     return authState.when(
       loading: () => const _SplashLoading(),
-      error: (_, __) => const LoginScreen(),
-      data: (user) {
-        if (user == null) return const LoginScreen();
-        return const ZenithHome();
-      },
+      error: (_, __) => const ZenithHome(),
+      data: (_) => const ZenithHome(),
     );
   }
 }
