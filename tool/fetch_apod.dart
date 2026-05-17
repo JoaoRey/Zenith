@@ -32,7 +32,7 @@ Future<void> main() async {
         final decoded = jsonDecode(resp.body) as Map<String, dynamic>?;
         if (decoded == null) continue;
         final mediaType = (decoded['media_type'] as String?)?.toLowerCase();
-        final sourceUrl = decoded['hdurl'] as String? ?? decoded['url'] as String?;
+        final sourceUrl = decoded['url'] as String? ?? decoded['hdurl'] as String?;
         final thumbnailUrl = decoded['thumbnail_url'] as String?;
 
         if (mediaType == 'image') {

@@ -329,7 +329,7 @@ class AstronomyRepositoryImpl implements IAstronomyRepository, ITimeRepository {
 
             // APOD may return 'media_type' == 'image' or 'video'.
             final mediaType = (decoded['media_type'] as String?)?.toLowerCase();
-            final sourceUrl = decoded['hdurl'] as String? ?? decoded['url'] as String?;
+            final sourceUrl = decoded['url'] as String? ?? decoded['hdurl'] as String?;
             final thumbnailUrl = decoded['thumbnail_url'] as String?;
             if (mediaType == null || (sourceUrl == null && thumbnailUrl == null)) return null;
 

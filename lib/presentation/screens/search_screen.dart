@@ -167,13 +167,13 @@ class _SearchScreenState extends State<SearchScreen> {
                                               Row(
                                                 children: [
                                                   Icon(
-                                                    Icons.open_in_full_rounded,
+                                                    Icons.fullscreen_rounded,
                                                     size: 16,
                                                     color: Colors.white.withOpacity(0.9),
                                                   ),
                                                   const SizedBox(width: 8),
                                                   Text(
-                                                    'Tap to zoom',
+                                                    'Open fullscreen',
                                                     style: TextStyle(
                                                       color: Colors.white.withOpacity(0.9),
                                                       fontSize: 12,
@@ -182,22 +182,6 @@ class _SearchScreenState extends State<SearchScreen> {
                                                     ),
                                                   ),
                                                 ],
-                                              ),
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.white.withOpacity(0.12),
-                                                  borderRadius: BorderRadius.circular(999),
-                                                  border: Border.all(color: Colors.white.withOpacity(0.15)),
-                                                ),
-                                                child: const Text(
-                                                  'Fullscreen',
-                                                  style: TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
                                               ),
                                             ],
                                           ),
