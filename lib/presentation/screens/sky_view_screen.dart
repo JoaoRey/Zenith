@@ -78,6 +78,37 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                         },
                       ),
                     ),
+                    // --- AR DEBUG HUD ---
+                    Positioned(
+                      top: 100,
+                      left: 16,
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withOpacity(0.8),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.redAccent.withOpacity(0.5)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('HARDWARE SENSORS:', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 12)),
+                            Text('Yaw (Compass): ${deviceOrientation?.yaw.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
+                            Text('Pitch (Up/Down): ${deviceOrientation?.pitch.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
+                            Text('Roll (Twist): ${deviceOrientation?.roll.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
+                            const SizedBox(height: 8),
+                            if (_selectedObject != null) ...[
+                              const Text('MATH ENGINE (Selected Object):', style: TextStyle(color: Colors.cyan, fontWeight: FontWeight.bold, fontSize: 12)),
+                              Text('Target Altitude: ${CalculateSkyPositionUseCase().execute(
+                                rightAscension: _selectedObject!.rightAscension, declination: _selectedObject!.declination, latitude: skyState.userLat, longitude: skyState.userLon, utcTime: DateTime.now().toUtc().add(skyState.ntpTimeOffset)).altitude.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
+                              Text('Target Azimuth: ${CalculateSkyPositionUseCase().execute(
+                                rightAscension: _selectedObject!.rightAscension, declination: _selectedObject!.declination, latitude: skyState.userLat, longitude: skyState.userLon, utcTime: DateTime.now().toUtc().add(skyState.ntpTimeOffset)).azimuth.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
+                            ]
+                          ],
+                        ),
+                      ),
+                    ),
+                    // --- END DEBUG HUD ---
                     Positioned(
                       top: 16,
                       right: 20,
@@ -122,10 +153,6 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                             ],
                           ),
                           const SizedBox(height: 24),
-                          const Text(
-                            'Point your device to the sky and explore visible objects.',
-                            style: TextStyle(color: Color(0xFF8B96AA), fontSize: 15),
-                          ),
                           const Spacer(),
                           if (_selectedObject != null)
                             Center(
@@ -344,8 +371,8 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
             );
 
             // Map Azimuth/Altitude to X/Y
-            double yawDiff = _normalizeAngleDelta(localPos.azimuth - deviceOrientation.yaw);
-            double pitchDiff = localPos.altitude - deviceOrientation.pitch;
+            double yawDiff = _normalizeAngleDelta(localPos.azimuth - deviceOrientation!.yaw);
+            double pitchDiff = localPos.altitude - deviceOrientation!.pitch;
 
             const double fov = 60.0;
             final double pixelsPerDegree = paintSize.width / fov;

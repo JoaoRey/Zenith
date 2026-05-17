@@ -47,8 +47,8 @@ dependencies:
   ffmpeg_kit_flutter_new: ^4.1.0
   geolocator: ^14.0.2
   flutter_riverpod: ^3.3.1
-  sensors_plus: ^7.0.0
   google_sign_in: ^6.1.0
+  dchs_motion_sensors: ^2.0.2
 
 dev_dependencies:
   flutter_test:
