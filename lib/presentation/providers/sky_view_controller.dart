@@ -19,6 +19,7 @@ class SkyViewState {
         required this.isUsingFallbackLocation,
         required this.locationStatusMessage,
         required this.canOpenLocationSettings,
+        required this.isLocationTimedOut,
         required this.deviceOrientation,
         required this.userLat,
         required this.userLon,
@@ -30,6 +31,7 @@ class SkyViewState {
     final bool isUsingFallbackLocation;
     final String? locationStatusMessage;
     final bool canOpenLocationSettings;
+    final bool isLocationTimedOut;
     final DeviceOrientation? deviceOrientation;
     final double userLat;
     final double userLon;
@@ -43,6 +45,7 @@ class SkyViewState {
         bool? isUsingFallbackLocation,
         Object? locationStatusMessage = _unset,
         bool? canOpenLocationSettings,
+        bool? isLocationTimedOut,
         Object? deviceOrientation = _unset,
         double? userLat,
         double? userLon,
@@ -58,6 +61,7 @@ class SkyViewState {
             : locationStatusMessage as String?,
         canOpenLocationSettings:
             canOpenLocationSettings ?? this.canOpenLocationSettings,
+        isLocationTimedOut: isLocationTimedOut ?? this.isLocationTimedOut,
         deviceOrientation: deviceOrientation == _unset
             ? this.deviceOrientation
             : deviceOrientation as DeviceOrientation?,
@@ -74,6 +78,7 @@ class SkyViewState {
             isUsingFallbackLocation: false,
             locationStatusMessage: null,
             canOpenLocationSettings: false,
+            isLocationTimedOut: false,
             deviceOrientation: null,
             userLat: 41.1784, // FEUP Default
             userLon: -8.5980, // FEUP Default
@@ -120,12 +125,14 @@ class SkyViewController extends Notifier<SkyViewState> {
             isUsingFallbackLocation: false,
             locationStatusMessage: null,
             canOpenLocationSettings: false,
+            isLocationTimedOut: false,
         );
 
         DeviceLocation location;
         bool usingFallback = false;
         String? statusMessage;
         bool canOpenSettings = false;
+        bool isLocationTimedOut = false;
 
         try {
             location = await _locationService.getCurrentLocation();
@@ -147,6 +154,7 @@ class SkyViewController extends Notifier<SkyViewState> {
                 statusMessage = 'GPS is turned off.';
             } else if (normalized.contains('timed out')) {
                 statusMessage = 'GPS timed out.';
+                isLocationTimedOut = true;
             } else {
                 statusMessage = 'Unable to access GPS.';
             }
@@ -176,10 +184,15 @@ class SkyViewController extends Notifier<SkyViewState> {
             isUsingFallbackLocation: usingFallback,
             locationStatusMessage: statusMessage,
             canOpenLocationSettings: canOpenSettings,
+            isLocationTimedOut: isLocationTimedOut,
             userLat: location.latitude,
             userLon: location.longitude,
             ntpTimeOffset: currentNtpOffset,
         );
+    }
+
+    Future<void> retryLocationLookup() async {
+        await _initialize();
     }
 
     Future<void> openLocationSettings() async {

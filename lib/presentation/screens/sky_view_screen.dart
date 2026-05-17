@@ -290,6 +290,20 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                         ),
                                       ),
+                                    if (skyState.isLocationTimedOut)
+                                      TextButton.icon(
+                                        onPressed: () => ref
+                                            .read(skyViewControllerProvider.notifier)
+                                            .retryLocationLookup(),
+                                        icon: const Icon(Icons.refresh, size: 16),
+                                        label: const Text('Retry'),
+                                        style: TextButton.styleFrom(
+                                          foregroundColor: const Color(0xFF7BD7FF),
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                          visualDensity: VisualDensity.compact,
+                                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                      ),
                                   ],
                                 ),
                               ),
