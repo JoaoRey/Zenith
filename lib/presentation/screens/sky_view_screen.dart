@@ -675,6 +675,51 @@ class _InteractiveSkyPainter extends CustomPainter {
             );
         }
 
+        // Draw the ground to obscure objects below the horizon
+        if (deviceOrientation != null) {
+            final double camAlt = deviceOrientation!.pitch * math.pi / 180.0;
+            // Clamp to avoid math.tan(90) returning infinity
+            final double clampedCamAlt = camAlt.clamp(-89.9 * math.pi / 180.0, 89.9 * math.pi / 180.0);
+            
+            // Replicate the projection constants
+            const double fov = 60.0;
+            final double focalLength = (size.width / 2) / math.tan((fov / 2) * math.pi / 180.0);
+            
+            // The horizon line in unrolled screen coordinates
+            final double horizonY = (size.height / 2) + math.tan(clampedCamAlt) * focalLength;
+
+            canvas.save();
+            
+            // Apply the same roll rotation to the ground as we do for the celestial objects
+            canvas.translate(size.width / 2, size.height / 2);
+            canvas.rotate(-deviceOrientation!.roll * math.pi / 180.0);
+            canvas.translate(-size.width / 2, -size.height / 2);
+
+            final Paint groundPaint = Paint()
+                ..color = const Color(0xF2091A0E)
+                ..style = PaintingStyle.fill;
+            
+            final Rect groundRect = Rect.fromLTRB(
+                -size.width * 2, 
+                horizonY, 
+                size.width * 3, 
+                size.height * 3
+            );
+            canvas.drawRect(groundRect, groundPaint);
+            
+            final Paint horizonLinePaint = Paint()
+                ..color = Colors.green.withOpacity(0.5)
+                ..strokeWidth = 2.0
+                ..style = PaintingStyle.stroke;
+            canvas.drawLine(
+                Offset(-size.width * 2, horizonY),
+                Offset(size.width * 3, horizonY),
+                horizonLinePaint,
+            );
+
+            canvas.restore();
+        }
+
         // Draw cardinal directions
         if (deviceOrientation != null) {
             final textPainter = TextPainter(textDirection: TextDirection.ltr);
