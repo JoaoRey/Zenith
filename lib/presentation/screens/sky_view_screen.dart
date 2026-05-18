@@ -370,15 +370,29 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                 utcTime: trueNtpTime,
             );
 
-            // Map Azimuth/Altitude to X/Y
-            double yawDiff = _normalizeAngleDelta(localPos.azimuth - deviceOrientation!.yaw);
-            double pitchDiff = localPos.altitude - deviceOrientation!.pitch;
+            final double camAlt = deviceOrientation.pitch * math.pi / 180.0;
+            final double camAz = deviceOrientation.yaw * math.pi / 180.0;
+            final double starAlt = localPos.altitude * math.pi / 180.0;
+            final double starAz = localPos.azimuth * math.pi / 180.0;
 
+            // Gnomonic Projection (True 3D Lens Perspective)
+            final double deltaAz = starAz - camAz;
+            final double cosC = math.sin(camAlt) * math.sin(starAlt) +
+                                math.cos(camAlt) * math.cos(starAlt) * math.cos(deltaAz);
+
+            // Skip if the object is behind the phone's camera
+            if (cosC <= 0.0) continue;
+
+            final double x = (math.cos(starAlt) * math.sin(deltaAz)) / cosC;
+            final double y = (math.cos(camAlt) * math.sin(starAlt) - 
+                              math.sin(camAlt) * math.cos(starAlt) * math.cos(deltaAz)) / cosC;
+
+            // Map to Pixels using Focal Length
             const double fov = 60.0;
-            final double pixelsPerDegree = paintSize.width / fov;
+            final double focalLength = (paintSize.width / 2) / math.tan((fov / 2) * math.pi / 180.0);
 
-            double pX = (paintSize.width / 2) + (yawDiff * pixelsPerDegree);
-            double pY = (paintSize.height / 2) - (pitchDiff * pixelsPerDegree);
+            double pX = (paintSize.width / 2) + (x * focalLength);
+            double pY = (paintSize.height / 2) - (y * focalLength);
 
             // Handle Roll
             final center = Offset(paintSize.width / 2, paintSize.height / 2);
@@ -398,8 +412,6 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
             final isSun = obj.name.toLowerCase() == 'sun';
             final brightness = 5.0 - (obj.magnitude * 0.8).clamp(0, 4.5);
             final visualRadius = isSun ? 24.0 : brightness.clamp(2.0, 8.0);
-
-            // Tap must be within the visual circle with small 1.2x buffer for precision
             final tapThreshold = visualRadius * 1.2;
 
             if (distance <= tapThreshold && distance < closestDistance) {
@@ -413,16 +425,6 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
         } else {
             if (_selectedObject != null) setState(() => _selectedObject = null);
         }
-    }
-
-    double _normalizeAngleDelta(double value) {
-        var normalized = value % 360.0;
-        if (normalized > 180.0) {
-            normalized -= 360.0;
-        } else if (normalized < -180.0) {
-            normalized += 360.0;
-        }
-        return normalized;
     }
 
     void _openDetail(BuildContext context, CelestialObject object) {
@@ -646,6 +648,31 @@ class _InteractiveSkyPainter extends CustomPainter {
                     ..strokeWidth = 2;
                 canvas.drawCircle(screenPos, radius + 8, selectionPaint);
             }
+
+            // Object Name
+            final textPainter = TextPainter(
+                text: TextSpan(
+                    text: obj.name,
+                    style: TextStyle(
+                        color: objectColor,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: 0.5,
+                        shadows: [
+                            Shadow(
+                                color: Colors.black.withOpacity(0.8),
+                                blurRadius: 4,
+                            ),
+                        ],
+                    ),
+                ),
+                textDirection: TextDirection.ltr,
+            );
+            textPainter.layout();
+            textPainter.paint(
+                canvas, 
+                screenPos - Offset(textPainter.width / 2, radius + textPainter.height + 4)
+            );
         }
 
         // Draw cardinal directions
@@ -718,16 +745,29 @@ class _InteractiveSkyPainter extends CustomPainter {
     ) {
         if (deviceOrientation == null) return null;
 
-        // Compare star compass (Azimuth) to phone compass (Yaw)
-        double yawDiff = _normalizeAngleDelta(azimuth - deviceOrientation!.yaw);
-        double pitchDiff = altitude - deviceOrientation!.pitch;
+        final double camAlt = deviceOrientation!.pitch * math.pi / 180.0;
+        final double camAz = deviceOrientation!.yaw * math.pi / 180.0;
+        final double objAlt = altitude * math.pi / 180.0;
+        final double objAz = azimuth * math.pi / 180.0;
+
+        // Gnomonic Projection
+        final double deltaAz = objAz - camAz;
+        final double cosC = math.sin(camAlt) * math.sin(objAlt) +
+                            math.cos(camAlt) * math.cos(objAlt) * math.cos(deltaAz);
+
+        // If cosC <= 0, the object is physically behind the user
+        if (cosC <= 0.0) return null; 
+
+        final double x = (math.cos(objAlt) * math.sin(deltaAz)) / cosC;
+        final double y = (math.cos(camAlt) * math.sin(objAlt) - 
+                          math.sin(camAlt) * math.cos(objAlt) * math.cos(deltaAz)) / cosC;
 
         // Map to pixels (Assuming a 60-degree Field of View)
         const double fov = 60.0; 
-        final double pixelsPerDegree = screenSize.width / fov;
+        final double focalLength = (screenSize.width / 2) / math.tan((fov / 2) * math.pi / 180.0);
 
-        final double screenX = (screenSize.width / 2) + (yawDiff * pixelsPerDegree);
-        final double screenY = (screenSize.height / 2) - (pitchDiff * pixelsPerDegree);
+        final double screenX = (screenSize.width / 2) + (x * focalLength);
+        final double screenY = (screenSize.height / 2) - (y * focalLength);
 
         // Handle Phone Roll (twisting)
         final unrolledOffset = Offset(screenX, screenY);
@@ -748,16 +788,6 @@ class _InteractiveSkyPainter extends CustomPainter {
             (vector.dx * cosAngle) - (vector.dy * sinAngle),
             (vector.dx * sinAngle) + (vector.dy * cosAngle),
         );
-    }
-
-    double _normalizeAngleDelta(double value) {
-        var normalized = value % 360.0;
-        if (normalized > 180.0) {
-            normalized -= 360.0;
-        } else if (normalized < -180.0) {
-            normalized += 360.0;
-        }
-        return normalized;
     }
 
     Color _getColorForType(ObjectType type) {
