@@ -450,7 +450,7 @@ PageRouteBuilder<void> _route(Widget child) {
 }
 
 class _CompassBadge extends StatelessWidget {
-  const _CompassBadge({super.key, required this.yaw});
+  const _CompassBadge({required this.yaw});
   final double yaw;
 
   String _getDirection() {

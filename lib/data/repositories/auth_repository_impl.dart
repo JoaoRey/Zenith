@@ -140,7 +140,7 @@ class AuthRepositoryImpl implements IAuthRepository {
       return AppUser(
         id: user.uid,
         name: user.displayName ?? googleUser.displayName ?? '',
-        email: user.email ?? googleUser.email ?? '',
+        email: user.email ?? googleUser.email,
         createdAt: user.metadata.creationTime,
       );
     } on FirebaseAuthException catch (e) {

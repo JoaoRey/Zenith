@@ -24,14 +24,14 @@ class MotionServiceImpl implements IMotionService {
 
             // Project angles into a stable 3D sphere to bypass Gimbal Lock
             // (World space coordinate frame: X = East, Y = North, Z = Up)
-            double Cx = -math.cos(y) * math.sin(r) - math.sin(y) * math.sin(p) * math.cos(r);
-            double Cy = -math.sin(y) * math.sin(r) + math.cos(y) * math.sin(p) * math.cos(r);
-            double Cz = -math.cos(p) * math.cos(r);
+            double cx = -math.cos(y) * math.sin(r) - math.sin(y) * math.sin(p) * math.cos(r);
+            double cy = -math.sin(y) * math.sin(r) + math.cos(y) * math.sin(p) * math.cos(r);
+            double cz = -math.cos(p) * math.cos(r);
 
-            double azimuth = math.atan2(Cx, Cy) * 180.0 / math.pi;
+            double azimuth = math.atan2(cx, cy) * 180.0 / math.pi;
             azimuth = (azimuth + 360.0) % 360.0;
 
-            double altitude = math.asin(Cz.clamp(-1.0, 1.0)) * 180.0 / math.pi;
+            double altitude = math.asin(cz.clamp(-1.0, 1.0)) * 180.0 / math.pi;
 
             return DeviceOrientation(
                 yaw: azimuth,
