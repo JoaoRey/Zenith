@@ -79,7 +79,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
             const SizedBox(height: 14),
             const Text('Zenith', style: TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.w300, fontStyle: FontStyle.italic, letterSpacing: 4)),
             const SizedBox(height: 6),
-            Text('JOIN THE STARGAZERS', style: TextStyle(color: Colors.white.withOpacity(0.35), fontSize: 11, letterSpacing: 4, fontWeight: FontWeight.w500)),
+            Text('JOIN THE STARGAZERS', style: TextStyle(color: Colors.white.withValues(alpha: 0.35), fontSize: 11, letterSpacing: 4, fontWeight: FontWeight.w500)),
             const SizedBox(height: 36),
             _formCard(),
             const SizedBox(height: 24),
@@ -94,14 +94,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
   Widget _nebulaGlow({double? top, double? bottom, double? left, double? right, required Color color}) {
     return Positioned(top: top, bottom: bottom, left: left, right: right,
       child: Container(width: 320, height: 320, decoration: BoxDecoration(shape: BoxShape.circle,
-        gradient: RadialGradient(colors: [color.withOpacity(0.07), Colors.transparent]))));
+        gradient: RadialGradient(colors: [color.withValues(alpha: 0.07), Colors.transparent]))));
   }
 
   Widget _logo() {
     return Container(width: 80, height: 80,
       decoration: BoxDecoration(shape: BoxShape.circle,
         gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF6C63FF), Color(0xFF78DFFF)]),
-        boxShadow: [BoxShadow(color: const Color(0xFF6C63FF).withOpacity(0.3), blurRadius: 28, spreadRadius: 2)]),
+        boxShadow: [BoxShadow(color: const Color(0xFF6C63FF).withValues(alpha: 0.3), blurRadius: 28, spreadRadius: 2)]),
       child: const Icon(Icons.person_add_outlined, color: Color(0xFF060B15), size: 38));
   }
 
@@ -109,11 +109,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.04), borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white.withOpacity(0.06)),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 30, offset: const Offset(0, 10))]),
+        color: Colors.white.withValues(alpha: 0.04), borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 30, offset: const Offset(0, 10))]),
       child: Form(key: _formKey, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('CREATE ACCOUNT', style: TextStyle(color: Colors.white.withOpacity(0.35), fontSize: 11, letterSpacing: 3, fontWeight: FontWeight.w600)),
+        Text('CREATE ACCOUNT', style: TextStyle(color: Colors.white.withValues(alpha: 0.35), fontSize: 11, letterSpacing: 3, fontWeight: FontWeight.w600)),
         const SizedBox(height: 20),
         if (_error != null) ...[_errorBanner(_error!), const SizedBox(height: 16)],
         zenithTextField(controller: _nameCtl, hint: 'Display name', icon: Icons.person_outline,
@@ -123,11 +123,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
           validator: (v) { if (v == null || v.trim().isEmpty) return 'Email is required'; if (!v.contains('@')) return 'Enter a valid email'; return null; }),
         const SizedBox(height: 14),
         zenithTextField(controller: _passCtl, hint: 'Password', icon: Icons.lock_outline, obscure: _obscurePass,
-          suffixIcon: IconButton(icon: Icon(_obscurePass ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: Colors.white.withOpacity(0.3), size: 20), onPressed: () => setState(() => _obscurePass = !_obscurePass)),
+          suffixIcon: IconButton(icon: Icon(_obscurePass ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: Colors.white.withValues(alpha: 0.3), size: 20), onPressed: () => setState(() => _obscurePass = !_obscurePass)),
           validator: (v) { if (v == null || v.isEmpty) return 'Password is required'; if (v.length < 6) return 'At least 6 characters'; return null; }),
         const SizedBox(height: 14),
         zenithTextField(controller: _confirmCtl, hint: 'Confirm password', icon: Icons.lock_outline, obscure: _obscureConfirm,
-          suffixIcon: IconButton(icon: Icon(_obscureConfirm ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: Colors.white.withOpacity(0.3), size: 20), onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm)),
+          suffixIcon: IconButton(icon: Icon(_obscureConfirm ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: Colors.white.withValues(alpha: 0.3), size: 20), onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm)),
           validator: (v) { if (v != _passCtl.text) return 'Passwords do not match'; return null; }),
         const SizedBox(height: 24),
         zenithPrimaryButton(label: 'Create Account', onPressed: _loading ? null : _register, isLoading: _loading),
@@ -137,7 +137,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
 
   Widget _loginLink() {
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-      Text('Already have an account? ', style: TextStyle(color: Colors.white.withOpacity(0.45), fontSize: 14)),
+      Text('Already have an account? ', style: TextStyle(color: Colors.white.withValues(alpha: 0.45), fontSize: 14)),
       GestureDetector(
         onTap: () => Navigator.of(context).pop(),
         child: const Text('Sign In', style: TextStyle(color: Color(0xFF78DFFF), fontSize: 14, fontWeight: FontWeight.w600))),
@@ -148,12 +148,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFF6B6B).withOpacity(0.1), borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFFF6B6B).withOpacity(0.2))),
+        color: const Color(0xFFFF6B6B).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFF6B6B).withValues(alpha: 0.2))),
       child: Row(children: [
-        Icon(Icons.error_outline, color: const Color(0xFFFF6B6B).withOpacity(0.8), size: 18),
+        Icon(Icons.error_outline, color: const Color(0xFFFF6B6B).withValues(alpha: 0.8), size: 18),
         const SizedBox(width: 10),
-        Expanded(child: Text(msg, style: TextStyle(color: const Color(0xFFFF6B6B).withOpacity(0.9), fontSize: 13))),
+        Expanded(child: Text(msg, style: TextStyle(color: const Color(0xFFFF6B6B).withValues(alpha: 0.9), fontSize: 13))),
       ]));
   }
 }

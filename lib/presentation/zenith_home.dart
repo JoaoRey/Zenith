@@ -42,9 +42,9 @@ class _ZenithHomeState extends State<ZenithHome> {
         child: Container(
           height: 72,
           decoration: BoxDecoration(
-            color: const Color(0xFF232839).withOpacity(0.92),
+            color: const Color(0xFF232839).withValues(alpha: 0.92),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white.withOpacity(0.06)),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -92,7 +92,7 @@ class _NavIconButton extends StatelessWidget {
           color: active ? const Color(0xFF7BD7FF) : Colors.transparent,
           borderRadius: BorderRadius.circular(16),
           boxShadow: active
-              ? [BoxShadow(color: const Color(0xFF7BD7FF).withOpacity(0.35), blurRadius: 18, spreadRadius: 1)]
+              ? [BoxShadow(color: const Color(0xFF7BD7FF).withValues(alpha: 0.35), blurRadius: 18, spreadRadius: 1)]
               : null,
         ),
         child: Icon(icon, color: active ? const Color(0xFF071018) : const Color(0xFF8D94A8)),

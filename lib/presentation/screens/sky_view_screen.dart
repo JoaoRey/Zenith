@@ -85,9 +85,9 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                       child: Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.8),
+                          color: Colors.black.withValues(alpha: 0.8),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.redAccent.withOpacity(0.5)),
+                          border: Border.all(color: Colors.redAccent.withValues(alpha: 0.5)),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -165,11 +165,11 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                                     height: 220,
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(28),
-                                      border: Border.all(color: Colors.white.withOpacity(0.08)),
-                                      color: Colors.white.withOpacity(0.03),
+                                      border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                                      color: Colors.white.withValues(alpha: 0.03),
                                       boxShadow: [
                                         BoxShadow(
-                                          color: _selectedObject!.accentColor.withOpacity(0.15),
+                                          color: _selectedObject!.accentColor.withValues(alpha: 0.15),
                                           blurRadius: 30,
                                           spreadRadius: 4,
                                         ),
@@ -217,7 +217,7 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                                   Text(
                                     _selectedObject!.headline,
                                     style: TextStyle(
-                                      color: Colors.white.withOpacity(0.6),
+                                      color: Colors.white.withValues(alpha: 0.6),
                                       fontSize: 13,
                                       letterSpacing: 2.5,
                                     ),
@@ -238,7 +238,7 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                                     child: Text(
                                       _selectedObject!.shortDescription,
                                       textAlign: TextAlign.center,
-                                      style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 13, height: 1.4),
+                                      style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 13, height: 1.4),
                                     ),
                                   ),
                                 ],
@@ -250,12 +250,12 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF0F172A).withOpacity(0.92),
+                                  color: const Color(0xFF0F172A).withValues(alpha: 0.92),
                                   borderRadius: BorderRadius.circular(18),
-                                  border: Border.all(color: const Color(0xFF7BD7FF).withOpacity(0.28)),
+                                  border: Border.all(color: const Color(0xFF7BD7FF).withValues(alpha: 0.28)),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: const Color(0xFF7BD7FF).withOpacity(0.12),
+                                      color: const Color(0xFF7BD7FF).withValues(alpha: 0.12),
                                       blurRadius: 20,
                                       spreadRadius: 1,
                                     ),
@@ -449,11 +449,11 @@ class _CompassBadge extends StatelessWidget {
       height: 58,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        color: Colors.white.withOpacity(0.05),
-        border: Border.all(color: Colors.white.withOpacity(0.12)),
+        color: Colors.white.withValues(alpha: 0.05),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF90D6FF).withOpacity(0.15),
+            color: const Color(0xFF90D6FF).withValues(alpha: 0.15),
             blurRadius: 12,
             spreadRadius: 1,
           ),
@@ -486,9 +486,9 @@ class _InfoChip extends StatelessWidget {
         return Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-            color: const Color(0xFF141A2C).withOpacity(0.92),
+            color: const Color(0xFF141A2C).withValues(alpha: 0.92),
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: accent.withOpacity(0.18)),
+            border: Border.all(color: accent.withValues(alpha: 0.18)),
         ),
         child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -513,7 +513,7 @@ class _ObjectOrbPainter extends CustomPainter {
         final starPaint = Paint()..color = Colors.white;
         final accentPaint = Paint()..color = accent;
         final linePaint = Paint()
-            ..color = accent.withOpacity(0.25)
+            ..color = accent.withValues(alpha: 0.25)
             ..strokeWidth = 1.2
             ..style = PaintingStyle.stroke;
 
@@ -541,13 +541,13 @@ class _ObjectOrbPainter extends CustomPainter {
         for (var index = 0; index < points.length; index++) {
             final point = points[index];
             final radius = index == 2 ? 3.0 : 2.0;
-            canvas.drawCircle(point, radius + 2.5, accentPaint..color = accent.withOpacity(0.16));
+            canvas.drawCircle(point, radius + 2.5, accentPaint..color = accent.withValues(alpha: 0.16));
             canvas.drawCircle(point, radius, starPaint);
         }
 
         final center = Offset(size.width * 0.5, size.height * 0.5);
-        canvas.drawCircle(center, 24, Paint()..color = accent.withOpacity(0.08));
-        canvas.drawCircle(center, 11, Paint()..color = accent.withOpacity(0.85));
+        canvas.drawCircle(center, 24, Paint()..color = accent.withValues(alpha: 0.08));
+        canvas.drawCircle(center, 11, Paint()..color = accent.withValues(alpha: 0.85));
         canvas.drawCircle(center, 4, Paint()..color = Colors.white);
     }
 
@@ -604,7 +604,7 @@ class _InteractiveSkyPainter extends CustomPainter {
 
             // Glow effect
             final glowPaint = Paint()
-                ..color = objectColor.withOpacity(isSelected ? 0.6 : 0.2)
+                ..color = objectColor.withValues(alpha: isSelected ? 0.6 : 0.2)
                 ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
             canvas.drawCircle(screenPos, radius * 1.8, glowPaint);
 
@@ -617,7 +617,7 @@ class _InteractiveSkyPainter extends CustomPainter {
             // Selection ring
             if (isSelected) {
                 final selectionPaint = Paint()
-                    ..color = const Color(0xFF7BD7FF).withOpacity(0.8)
+                    ..color = const Color(0xFF7BD7FF).withValues(alpha: 0.8)
                     ..style = PaintingStyle.stroke
                     ..strokeWidth = 1.5;
                 
@@ -646,7 +646,7 @@ class _InteractiveSkyPainter extends CustomPainter {
                         letterSpacing: 0.5,
                         shadows: [
                             Shadow(
-                                color: Colors.black.withOpacity(0.8),
+                                color: Colors.black.withValues(alpha: 0.8),
                                 blurRadius: 4,
                             ),
                         ],
@@ -694,7 +694,7 @@ class _InteractiveSkyPainter extends CustomPainter {
             canvas.drawRect(groundRect, groundPaint);
             
             final Paint horizonLinePaint = Paint()
-                ..color = Colors.green.withOpacity(0.5)
+                ..color = Colors.green.withValues(alpha: 0.5)
                 ..strokeWidth = 2.0
                 ..style = PaintingStyle.stroke;
             canvas.drawLine(
@@ -815,7 +815,7 @@ class _InteractiveSkyPainter extends CustomPainter {
 
                     // Draw ring
                     final ringPaint = Paint()
-                        ..color = const Color(0xFF7BD7FF).withOpacity(0.8)
+                        ..color = const Color(0xFF7BD7FF).withValues(alpha: 0.8)
                         ..style = PaintingStyle.stroke
                         ..strokeWidth = 2.5;
                     canvas.drawCircle(center, ringRadius, ringPaint);
@@ -877,7 +877,7 @@ class _InteractiveSkyPainter extends CustomPainter {
                 textPainter.text = TextSpan(
                     text: entry.key,
                     style: TextStyle(
-                        color: Colors.white.withOpacity(0.4),
+                        color: Colors.white.withValues(alpha: 0.4),
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
                         letterSpacing: 2,

@@ -79,7 +79,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 style: const TextStyle(color: Colors.white),
                 decoration: InputDecoration(
                   hintText: 'Search the firmament...',
-                  hintStyle: TextStyle(color: Colors.white.withOpacity(0.28)),
+                  hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.28)),
                   filled: true,
                   fillColor: Colors.white,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
@@ -108,7 +108,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         Expanded(
                           child: Center(
                             child: CircularProgressIndicator(
-                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white.withOpacity(0.3)),
+                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white.withValues(alpha: 0.3)),
                             ),
                           ),
                         )
@@ -130,13 +130,13 @@ class _SearchScreenState extends State<SearchScreen> {
                                 ),
                               ),
                               borderRadius: BorderRadius.circular(18),
-                              splashColor: Colors.white.withOpacity(0.10),
-                              highlightColor: Colors.white.withOpacity(0.04),
+                              splashColor: Colors.white.withValues(alpha: 0.10),
+                              highlightColor: Colors.white.withValues(alpha: 0.04),
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(18),
                                 child: Container(
                                   decoration: BoxDecoration(
-                                    border: Border.all(color: Colors.white.withOpacity(0.1)),
+                                    border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
                                   ),
                                   child: Stack(
                                     fit: StackFit.expand,
@@ -157,7 +157,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                               end: Alignment.bottomCenter,
                                               colors: [
                                                 Colors.transparent,
-                                                Colors.black.withOpacity(0.72),
+                                                Colors.black.withValues(alpha: 0.72),
                                               ],
                                             ),
                                           ),
@@ -169,13 +169,13 @@ class _SearchScreenState extends State<SearchScreen> {
                                                   Icon(
                                                     Icons.fullscreen_rounded,
                                                     size: 16,
-                                                    color: Colors.white.withOpacity(0.9),
+                                                    color: Colors.white.withValues(alpha: 0.9),
                                                   ),
                                                   const SizedBox(width: 8),
                                                   Text(
                                                     'Open fullscreen',
                                                     style: TextStyle(
-                                                      color: Colors.white.withOpacity(0.9),
+                                                      color: Colors.white.withValues(alpha: 0.9),
                                                       fontSize: 12,
                                                       fontWeight: FontWeight.w600,
                                                       letterSpacing: 0.2,
@@ -199,7 +199,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           child: Center(
                             child: Text(
                               'No astronomy image available today',
-                              style: TextStyle(color: Colors.white.withOpacity(0.5)),
+                              style: TextStyle(color: Colors.white.withValues(alpha: 0.5)),
                             ),
                           ),
                         ),
@@ -220,7 +220,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 Expanded(
                   child: ListView.separated(
                     itemCount: filtered.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       final object = filtered[index];
                       return GestureDetector(
@@ -245,9 +245,9 @@ class _SearchScreenState extends State<SearchScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.04),
+                            color: Colors.white.withValues(alpha: 0.04),
                             borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: Colors.white.withOpacity(0.05)),
+                            border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
                           ),
                           child: Row(
                             children: [
@@ -255,7 +255,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                 width: 48,
                                 height: 48,
                                 decoration: BoxDecoration(
-                                  color: object.accentColor.withOpacity(0.16),
+                                  color: object.accentColor.withValues(alpha: 0.16),
                                   borderRadius: BorderRadius.circular(14),
                                 ),
                                 child: Icon(object.icon, color: object.accentColor),
@@ -267,7 +267,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                   children: [
                                     Text(object.name, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
                                     const SizedBox(height: 4),
-                                    Text(object.shortDescription, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withOpacity(0.55), fontSize: 13)),
+                                    Text(object.shortDescription, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 13)),
                                   ],
                                 ),
                               ),

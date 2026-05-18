@@ -95,7 +95,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             const SizedBox(height: 14),
             const Text('Zenith', style: TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.w300, fontStyle: FontStyle.italic, letterSpacing: 4)),
             const SizedBox(height: 6),
-            Text('EXPLORE THE COSMOS', style: TextStyle(color: Colors.white.withOpacity(0.35), fontSize: 11, letterSpacing: 4, fontWeight: FontWeight.w500)),
+            Text('EXPLORE THE COSMOS', style: TextStyle(color: Colors.white.withValues(alpha: 0.35), fontSize: 11, letterSpacing: 4, fontWeight: FontWeight.w500)),
             const SizedBox(height: 44),
             _formCard(),
             const SizedBox(height: 24),
@@ -110,14 +110,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   Widget _nebulaGlow({double? top, double? bottom, double? left, double? right, required Color color}) {
     return Positioned(top: top, bottom: bottom, left: left, right: right,
       child: Container(width: 320, height: 320, decoration: BoxDecoration(shape: BoxShape.circle,
-        gradient: RadialGradient(colors: [color.withOpacity(0.07), Colors.transparent]))));
+        gradient: RadialGradient(colors: [color.withValues(alpha: 0.07), Colors.transparent]))));
   }
 
   Widget _logo() {
     return Container(width: 80, height: 80,
       decoration: BoxDecoration(shape: BoxShape.circle,
         gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF78DFFF), Color(0xFF6C63FF)]),
-        boxShadow: [BoxShadow(color: const Color(0xFF78DFFF).withOpacity(0.3), blurRadius: 28, spreadRadius: 2)]),
+        boxShadow: [BoxShadow(color: const Color(0xFF78DFFF).withValues(alpha: 0.3), blurRadius: 28, spreadRadius: 2)]),
       child: const Icon(Icons.explore, color: Color(0xFF060B15), size: 40));
   }
 
@@ -125,22 +125,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.04), borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white.withOpacity(0.06)),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 30, offset: const Offset(0, 10))]),
+        color: Colors.white.withValues(alpha: 0.04), borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 30, offset: const Offset(0, 10))]),
       child: Form(key: _formKey, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('SIGN IN', style: TextStyle(color: Colors.white.withOpacity(0.35), fontSize: 11, letterSpacing: 3, fontWeight: FontWeight.w600)),
+        Text('SIGN IN', style: TextStyle(color: Colors.white.withValues(alpha: 0.35), fontSize: 11, letterSpacing: 3, fontWeight: FontWeight.w600)),
         const SizedBox(height: 20),
         if (_error != null) ...[_errorBanner(_error!), const SizedBox(height: 16)],
         zenithTextField(controller: _emailCtl, hint: 'Email address', icon: Icons.mail_outline, keyboardType: TextInputType.emailAddress,
           validator: (v) { if (v == null || v.trim().isEmpty) return 'Email is required'; if (!v.contains('@')) return 'Enter a valid email'; return null; }),
         const SizedBox(height: 14),
         zenithTextField(controller: _passCtl, hint: 'Password', icon: Icons.lock_outline, obscure: _obscure,
-          suffixIcon: IconButton(icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: Colors.white.withOpacity(0.3), size: 20), onPressed: () => setState(() => _obscure = !_obscure)),
+          suffixIcon: IconButton(icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: Colors.white.withValues(alpha: 0.3), size: 20), onPressed: () => setState(() => _obscure = !_obscure)),
           validator: (v) { if (v == null || v.isEmpty) return 'Password is required'; return null; }),
         const SizedBox(height: 8),
         Align(alignment: Alignment.centerRight, child: TextButton(onPressed: _forgotPassword, style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2)),
-          child: Text('Forgot password?', style: TextStyle(color: const Color(0xFF78DFFF).withOpacity(0.7), fontSize: 12)))),
+          child: Text('Forgot password?', style: TextStyle(color: const Color(0xFF78DFFF).withValues(alpha: 0.7), fontSize: 12)))),
         const SizedBox(height: 18),
         zenithPrimaryButton(label: 'Sign In', onPressed: _loading ? null : _login, isLoading: _loading),
       ])),
@@ -149,11 +149,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
   Widget _registerLink() {
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-      Text("Don't have an account? ", style: TextStyle(color: Colors.white.withOpacity(0.45), fontSize: 14)),
+      Text("Don't have an account? ", style: TextStyle(color: Colors.white.withValues(alpha: 0.45), fontSize: 14)),
       GestureDetector(
         onTap: () => Navigator.of(context).push(PageRouteBuilder(
-          pageBuilder: (_, __, ___) => const RegisterScreen(),
-          transitionsBuilder: (_, anim, __, child) => FadeTransition(opacity: anim,
+          pageBuilder: (_, _, _) => const RegisterScreen(),
+          transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim,
             child: SlideTransition(position: Tween(begin: const Offset(0.05, 0), end: Offset.zero).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)), child: child)),
           transitionDuration: const Duration(milliseconds: 350))),
         child: const Text('Sign Up', style: TextStyle(color: Color(0xFF78DFFF), fontSize: 14, fontWeight: FontWeight.w600))),
@@ -167,12 +167,12 @@ Widget _errorBanner(String msg) {
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
     decoration: BoxDecoration(
-      color: const Color(0xFFFF6B6B).withOpacity(0.1), borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: const Color(0xFFFF6B6B).withOpacity(0.2))),
+      color: const Color(0xFFFF6B6B).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: const Color(0xFFFF6B6B).withValues(alpha: 0.2))),
     child: Row(children: [
-      Icon(Icons.error_outline, color: const Color(0xFFFF6B6B).withOpacity(0.8), size: 18),
+      Icon(Icons.error_outline, color: const Color(0xFFFF6B6B).withValues(alpha: 0.8), size: 18),
       const SizedBox(width: 10),
-      Expanded(child: Text(msg, style: TextStyle(color: const Color(0xFFFF6B6B).withOpacity(0.9), fontSize: 13))),
+      Expanded(child: Text(msg, style: TextStyle(color: const Color(0xFFFF6B6B).withValues(alpha: 0.9), fontSize: 13))),
     ]));
 }
 
@@ -184,12 +184,12 @@ Widget zenithTextField({
     controller: controller, keyboardType: keyboardType, obscureText: obscure, validator: validator,
     style: const TextStyle(color: Colors.white, fontSize: 15),
     decoration: InputDecoration(
-      hintText: hint, hintStyle: TextStyle(color: Colors.white.withOpacity(0.25)),
-      prefixIcon: Icon(icon, color: Colors.white.withOpacity(0.25), size: 20), suffixIcon: suffixIcon,
-      filled: true, fillColor: Colors.white.withOpacity(0.04),
+      hintText: hint, hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.25)),
+      prefixIcon: Icon(icon, color: Colors.white.withValues(alpha: 0.25), size: 20), suffixIcon: suffixIcon,
+      filled: true, fillColor: Colors.white.withValues(alpha: 0.04),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: Colors.white.withOpacity(0.06))),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: Colors.white.withOpacity(0.06))),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.06))),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.06))),
       focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFF78DFFF), width: 1.2)),
       errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFFF6B6B), width: 1)),
       focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFFF6B6B), width: 1.2)),
@@ -200,7 +200,7 @@ Widget zenithPrimaryButton({required String label, required VoidCallback? onPres
   return AnimatedContainer(duration: const Duration(milliseconds: 200), height: 54,
     decoration: BoxDecoration(borderRadius: BorderRadius.circular(16),
       gradient: const LinearGradient(colors: [Color(0xFF78DFFF), Color(0xFF5BC4F0)]),
-      boxShadow: [BoxShadow(color: const Color(0xFF78DFFF).withOpacity(isLoading ? 0.0 : 0.25), blurRadius: 20, offset: const Offset(0, 6))]),
+      boxShadow: [BoxShadow(color: const Color(0xFF78DFFF).withValues(alpha: isLoading ? 0.0 : 0.25), blurRadius: 20, offset: const Offset(0, 6))]),
     child: ElevatedButton(onPressed: onPressed,
       style: ElevatedButton.styleFrom(backgroundColor: Colors.transparent, shadowColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), padding: EdgeInsets.zero),
@@ -228,7 +228,7 @@ class StarFieldPainter extends CustomPainter {
       final tw = (sin(progress * 2 * pi * speed + phase) + 1) / 2;
       final opacity = 0.15 + tw * 0.6;
       final r = baseR * (0.6 + tw * 0.4);
-      paint.color = Color.lerp(Colors.white.withOpacity(opacity), const Color(0xFF78DFFF).withOpacity(opacity), rng.nextDouble() * 0.3)!;
+      paint.color = Color.lerp(Colors.white.withValues(alpha: opacity), const Color(0xFF78DFFF).withValues(alpha: opacity), rng.nextDouble() * 0.3)!;
       canvas.drawCircle(Offset(x, y), r, paint);
     }
   }

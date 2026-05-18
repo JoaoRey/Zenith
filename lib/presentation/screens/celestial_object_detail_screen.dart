@@ -48,7 +48,7 @@ class CelestialObjectDetailScreen extends StatelessWidget {
                                         width: 40,
                                         height: 40,
                                         decoration: BoxDecoration(
-                                          color: Colors.white.withOpacity(0.08),
+                                          color: Colors.white.withValues(alpha: 0.08),
                                           borderRadius: BorderRadius.circular(14),
                                         ),
                                         child: const Icon(Icons.close, color: Colors.white),
@@ -80,7 +80,7 @@ class CelestialObjectDetailScreen extends StatelessWidget {
                     color: const Color(0xFF202433),
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(34)),
                     boxShadow: [
-                      BoxShadow(color: Colors.black.withOpacity(0.35), blurRadius: 28, offset: const Offset(0, -8)),
+                      BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 28, offset: const Offset(0, -8)),
                     ],
                   ),
                   child: SingleChildScrollView(
@@ -93,7 +93,7 @@ class CelestialObjectDetailScreen extends StatelessWidget {
                             width: 46,
                             height: 4,
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.18),
+                              color: Colors.white.withValues(alpha: 0.18),
                               borderRadius: BorderRadius.circular(99),
                             ),
                           ),
@@ -103,7 +103,7 @@ class CelestialObjectDetailScreen extends StatelessWidget {
                           'WINTER CONSTELLATION',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.55),
+                            color: Colors.white.withValues(alpha: 0.55),
                             letterSpacing: 2.5,
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -154,7 +154,7 @@ class CelestialObjectDetailScreen extends StatelessWidget {
                         const SizedBox(height: 18),
                         Text(
                           object.shortDescription,
-                          style: TextStyle(color: Colors.white.withOpacity(0.62), height: 1.5, fontSize: 15),
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.62), height: 1.5, fontSize: 15),
                         ),
                         const SizedBox(height: 18),
                         ElevatedButton.icon(
@@ -189,7 +189,7 @@ class _DetailSkyPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final dimPaint = Paint()
-      ..color = Colors.white.withOpacity(0.16)
+      ..color = Colors.white.withValues(alpha: 0.16)
       ..strokeWidth = 1;
     final starPaint = Paint()..color = Colors.white;
     final accentPaint = Paint()..color = accentColor;
@@ -230,7 +230,7 @@ class _ConstellationSketch extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: Colors.transparent,
-        boxShadow: [BoxShadow(color: accentColor.withOpacity(0.08), blurRadius: 28)],
+        boxShadow: [BoxShadow(color: accentColor.withValues(alpha: 0.08), blurRadius: 28)],
       ),
       child: CustomPaint(painter: _ConstellationMarkerPainter(accentColor)),
     );
@@ -245,7 +245,7 @@ class _ConstellationMarkerPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final lines = Paint()
-      ..color = accentColor.withOpacity(0.28)
+      ..color = accentColor.withValues(alpha: 0.28)
       ..strokeWidth = 1.2;
     final stars = Paint()..color = Colors.white;
     final accent = Paint()..color = accentColor;
@@ -286,7 +286,7 @@ class _StarRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.12),
+        color: Colors.black.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(18),
       ),
       child: Row(
@@ -295,7 +295,7 @@ class _StarRow extends StatelessWidget {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: accentColor.withOpacity(0.16),
+              color: accentColor.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Icon(Icons.star, color: accentColor, size: 20),
@@ -307,7 +307,7 @@ class _StarRow extends StatelessWidget {
               children: [
                 Text(name, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
-                Text(designation, style: TextStyle(color: Colors.white.withOpacity(0.46), fontSize: 12, letterSpacing: 1.0)),
+                Text(designation, style: TextStyle(color: Colors.white.withValues(alpha: 0.46), fontSize: 12, letterSpacing: 1.0)),
               ],
             ),
           ),
@@ -317,7 +317,7 @@ class _StarRow extends StatelessWidget {
             children: [
               Text('$value mag', style: TextStyle(color: accentColor, fontSize: 14, fontWeight: FontWeight.w700)),
               const SizedBox(height: 2),
-              Text('LUMINOSITY', style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 11, letterSpacing: 1.2)),
+              Text('LUMINOSITY', style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 11, letterSpacing: 1.2)),
             ],
           ),
         ],
