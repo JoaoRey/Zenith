@@ -72,6 +72,7 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                                     userLat: skyState.userLat,
                                     userLon: skyState.userLon,
                                     ntpTimeOffset: skyState.ntpTimeOffset,
+                                    magnitudeLimit: skyState.magnitudeLimit,
                                 ),
                             ),
                           );
@@ -563,6 +564,7 @@ class _InteractiveSkyPainter extends CustomPainter {
         required this.userLat,
         required this.userLon,
         required this.ntpTimeOffset,
+        required this.magnitudeLimit,
     });
 
     final List<CelestialObject> objects;
@@ -571,13 +573,25 @@ class _InteractiveSkyPainter extends CustomPainter {
     final double userLat;
     final double userLon;
     final Duration ntpTimeOffset;
+    final double magnitudeLimit;
 
     @override
     void paint(Canvas canvas, Size size) {
         final trueNtpTime = DateTime.now().toUtc().add(ntpTimeOffset);
 
+        final mainPaint = Paint()..isAntiAlias = true;
+        final glowPaint = Paint()..isAntiAlias = true;
+        final selectionPaint = Paint()
+          ..color = const Color(0xFF7BD7FF).withValues(alpha: 0.8)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5;
+
         // Draw each celestial object as an interactive marker
         for (final obj in objects) {
+            if (obj.type == ObjectType.star && obj.magnitude > magnitudeLimit) {
+                continue; 
+            }
+    
             final screenPos = _calculateScreenPosition(obj, size, userLat, userLon, trueNtpTime);
 
             if (screenPos == null) continue;
@@ -590,38 +604,64 @@ class _InteractiveSkyPainter extends CustomPainter {
 
             final isSelected = selectedObject?.id == obj.id;
             final isSun = obj.name.toLowerCase() == 'sun';
-            final brightness = 5.0 - (obj.magnitude * 0.8).clamp(0, 4.5);
-            
-            double radius;
+            double baseRadius;
             if (isSun) {
-                radius = isSelected ? 30.0 : 24.0;
+                baseRadius = 24.0;
+            } else if (obj.type == ObjectType.star) {
+                baseRadius = math.max(0.5, 3.5 - (obj.magnitude * 0.4));
             } else {
-                radius = isSelected ? 12.0 : brightness.clamp(2.0, 8.0);
+                final brightness = 5.0 - (obj.magnitude * 0.8).clamp(0, 4.5);
+                baseRadius = brightness.clamp(2.0, 8.0);
             }
 
-            // Determine color by object type
-            final objectColor = _getColorForType(obj.type);
+            double radius = isSelected 
+                ? (isSun ? 30.0 : math.max(baseRadius * 1.5, 4.0)) 
+                : baseRadius;
+            
+            Color objectColor = _getColorForObject(obj);
+            double glowOpacity = 0.15;
+            final double glowRadiusMultiplier = 2.0;
+            
+            if (obj.type == ObjectType.star && !isSun) {
+                final mag = obj.magnitude;
+                double opacity = 1.0;
+                if (mag > 2.0) {
+                    opacity = (1.0 - ((mag - 2.0) / 4.5)).clamp(0.15, 0.9);
+                }
+                
+                if (mag < 0.0) {
+                    objectColor = const Color(0xFFAACCFF).withValues(alpha: opacity); // Bright blue-white
+                    glowOpacity = 0.25;
+                } else if (mag < 1.5) {
+                    objectColor = const Color(0xFFF0F5FF).withValues(alpha: opacity); // Pure white
+                    glowOpacity = 0.15;
+                } else if (mag < 3.0) {
+                    objectColor = const Color(0xFFFFF4E6).withValues(alpha: opacity); // Yellow-white
+                    glowOpacity = 0.08;
+                } else {
+                    objectColor = const Color(0xFFFFD494).withValues(alpha: opacity); // Faint warm yellow
+                    glowOpacity = 0.0;
+                }
+            }
+
+            if (isSelected) {
+                glowOpacity = math.max(glowOpacity, 0.3);
+            }
 
             // Glow effect
-            final glowPaint = Paint()
-                ..color = objectColor.withValues(alpha: isSelected ? 0.6 : 0.2)
-                ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
-            canvas.drawCircle(screenPos, radius * 1.8, glowPaint);
+            if (glowOpacity > 0.0) {
+                glowPaint.color = objectColor.withValues(alpha: glowOpacity);
+                canvas.drawCircle(screenPos, radius * glowRadiusMultiplier, glowPaint);
+            }
 
             // Main point
-            final mainPaint = Paint()
-                ..color = objectColor
-                ..isAntiAlias = true;
+            mainPaint.color = objectColor;
             canvas.drawCircle(screenPos, radius, mainPaint);
 
             // Selection ring
             if (isSelected) {
-                final selectionPaint = Paint()
-                    ..color = const Color(0xFF7BD7FF).withValues(alpha: 0.8)
-                    ..style = PaintingStyle.stroke
-                    ..strokeWidth = 1.5;
-                
-                final double r = radius + 14.0;
+                // Ensure the selection ring perfectly bounds the glow radius
+                final double r = math.max(radius + 14.0, radius * glowRadiusMultiplier + 4.0);
                 for (int i = 0; i < 4; i++) {
                     final startAngle = (i * math.pi / 2) + (math.pi / 8); // 22.5 degree offset
                     final sweepAngle = math.pi / 4; // 45 degree arc
@@ -636,29 +676,31 @@ class _InteractiveSkyPainter extends CustomPainter {
             }
 
             // Object Name
-            final textPainter = TextPainter(
+            if (isSelected || obj.magnitude < 2.0 || obj.type == ObjectType.planet) {
+              final textPainter = TextPainter(
                 text: TextSpan(
-                    text: obj.name,
-                    style: TextStyle(
-                        color: objectColor,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: 0.5,
-                        shadows: [
-                            Shadow(
-                                color: Colors.black.withValues(alpha: 0.8),
-                                blurRadius: 4,
-                            ),
-                        ],
-                    ),
+                  text: obj.name,
+                  style: TextStyle(
+                    color: objectColor,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 0.5,
+                    shadows: [
+                      Shadow(
+                        color: Colors.black.withValues(alpha: 0.8),
+                        blurRadius: 4,
+                      ),
+                    ],
+                  ),
                 ),
                 textDirection: TextDirection.ltr,
-            );
-            textPainter.layout();
-            textPainter.paint(
-                canvas, 
-                screenPos - Offset(textPainter.width / 2, radius + textPainter.height + 4)
-            );
+              );
+              textPainter.layout();
+              textPainter.paint(
+                  canvas,
+                  screenPos - Offset(textPainter.width / 2, radius + textPainter.height + 4)
+              );
+            }
         }
 
         // Draw the ground to obscure objects below the horizon
@@ -923,11 +965,14 @@ class _InteractiveSkyPainter extends CustomPainter {
         return SkyProjection.project(azimuth, altitude, deviceOrientation!, screenSize);
     }
 
-    Color _getColorForType(ObjectType type) {
-        return switch (type) {
-            ObjectType.star => const Color(0xFFFFD700), // Yellow
+    Color _getColorForObject(CelestialObject obj) {
+        if (obj.name.toLowerCase() == 'moon') {
+            return const Color(0xFFE8EEF2); // Soft lunar white/silver
+        }
+        return switch (obj.type) {
+            ObjectType.star => const Color(0xFFFFD700), // Base Yellow (overridden dynamically for stars)
             ObjectType.planet => const Color(0xFFFF4444), // Red
-            ObjectType.satellite => Colors.white,
+            ObjectType.satellite => const Color(0xFF00FFCC), // Vibrant cyan for satellites
             ObjectType.constellation => const Color(0xFF8AA4C7), // Cyan-blue
         };
     }
@@ -939,7 +984,8 @@ class _InteractiveSkyPainter extends CustomPainter {
         oldDelegate.deviceOrientation != deviceOrientation ||
         oldDelegate.userLat != userLat ||
         oldDelegate.userLon != userLon ||
-        oldDelegate.ntpTimeOffset != ntpTimeOffset;
+        oldDelegate.ntpTimeOffset != ntpTimeOffset ||
+        oldDelegate.magnitudeLimit != magnitudeLimit;
 }
 
 class SkyProjection {

@@ -24,6 +24,7 @@ class SkyViewState {
         required this.userLat,
         required this.userLon,
         required this.ntpTimeOffset,
+        required this.magnitudeLimit,
     });
 
     final bool isLoading;
@@ -36,6 +37,7 @@ class SkyViewState {
     final double userLat;
     final double userLon;
     final Duration ntpTimeOffset;
+    final double magnitudeLimit;
 
     static const _unset = Object();
 
@@ -50,24 +52,26 @@ class SkyViewState {
         double? userLat,
         double? userLon,
         Duration? ntpTimeOffset,
+        double? magnitudeLimit,
     }) {
         return SkyViewState(
-        isLoading: isLoading ?? this.isLoading,
-        skyObjects: skyObjects ?? this.skyObjects,
-        isUsingFallbackLocation:
-            isUsingFallbackLocation ?? this.isUsingFallbackLocation,
-        locationStatusMessage: locationStatusMessage == _unset
-            ? this.locationStatusMessage
-            : locationStatusMessage as String?,
-        canOpenLocationSettings:
-            canOpenLocationSettings ?? this.canOpenLocationSettings,
-        isLocationTimedOut: isLocationTimedOut ?? this.isLocationTimedOut,
-        deviceOrientation: deviceOrientation == _unset
-            ? this.deviceOrientation
-            : deviceOrientation as DeviceOrientation?,
-        userLat: userLat ?? this.userLat,
-        userLon: userLon ?? this.userLon,
-        ntpTimeOffset: ntpTimeOffset ?? this.ntpTimeOffset,
+            isLoading: isLoading ?? this.isLoading,
+            skyObjects: skyObjects ?? this.skyObjects,
+            isUsingFallbackLocation:
+                isUsingFallbackLocation ?? this.isUsingFallbackLocation,
+            locationStatusMessage: locationStatusMessage == _unset
+                ? this.locationStatusMessage
+                : locationStatusMessage as String?,
+            canOpenLocationSettings:
+                canOpenLocationSettings ?? this.canOpenLocationSettings,
+            isLocationTimedOut: isLocationTimedOut ?? this.isLocationTimedOut,
+            deviceOrientation: deviceOrientation == _unset
+                ? this.deviceOrientation
+                : deviceOrientation as DeviceOrientation?,
+            userLat: userLat ?? this.userLat,
+            userLon: userLon ?? this.userLon,
+            ntpTimeOffset: ntpTimeOffset ?? this.ntpTimeOffset,
+            magnitudeLimit: magnitudeLimit ?? this.magnitudeLimit,
         );
     }
 
@@ -83,6 +87,7 @@ class SkyViewState {
             userLat: 41.1784, // FEUP Default
             userLon: -8.5980, // FEUP Default
             ntpTimeOffset: Duration.zero,
+            magnitudeLimit: 6.0,
         );
     }
 }
@@ -200,6 +205,10 @@ class SkyViewController extends Notifier<SkyViewState> {
         if (!opened) {
             await Geolocator.openLocationSettings();
         }
+    }
+
+    void setMagnitudeLimit(double newLimit) {
+        state = state.copyWith(magnitudeLimit: newLimit);
     }
 }
 
