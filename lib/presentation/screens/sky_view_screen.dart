@@ -412,7 +412,8 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
             final isSun = obj.name.toLowerCase() == 'sun';
             final brightness = 5.0 - (obj.magnitude * 0.8).clamp(0, 4.5);
             final visualRadius = isSun ? 24.0 : brightness.clamp(2.0, 8.0);
-            final tapThreshold = visualRadius * 1.2;
+            
+            final tapThreshold = math.max(visualRadius * 2.0, 40.0);
 
             if (distance <= tapThreshold && distance < closestDistance) {
                 closestDistance = distance;
