@@ -370,41 +370,14 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                 utcTime: trueNtpTime,
             );
 
-            final double camAlt = deviceOrientation.pitch * math.pi / 180.0;
-            final double camAz = deviceOrientation.yaw * math.pi / 180.0;
-            final double starAlt = localPos.altitude * math.pi / 180.0;
-            final double starAz = localPos.azimuth * math.pi / 180.0;
-
-            // Gnomonic Projection (True 3D Lens Perspective)
-            final double deltaAz = starAz - camAz;
-            final double cosC = math.sin(camAlt) * math.sin(starAlt) +
-                                math.cos(camAlt) * math.cos(starAlt) * math.cos(deltaAz);
-
-            // Skip if the object is behind the phone's camera
-            if (cosC <= 0.0) continue;
-
-            final double x = (math.cos(starAlt) * math.sin(deltaAz)) / cosC;
-            final double y = (math.cos(camAlt) * math.sin(starAlt) - 
-                              math.sin(camAlt) * math.cos(starAlt) * math.cos(deltaAz)) / cosC;
-
-            // Map to Pixels using Focal Length
-            const double fov = 60.0;
-            final double focalLength = (paintSize.width / 2) / math.tan((fov / 2) * math.pi / 180.0);
-
-            double pX = (paintSize.width / 2) + (x * focalLength);
-            double pY = (paintSize.height / 2) - (y * focalLength);
-
-            // Handle Roll
-            final center = Offset(paintSize.width / 2, paintSize.height / 2);
-            final vector = Offset(pX, pY) - center;
-            final angleRadians = -deviceOrientation.roll * math.pi / 180.0;
-            final cosAngle = math.cos(angleRadians);
-            final sinAngle = math.sin(angleRadians);
-
-            final screenPos = center + Offset(
-                (vector.dx * cosAngle) - (vector.dy * sinAngle),
-                (vector.dx * sinAngle) + (vector.dy * cosAngle),
+            final screenPos = SkyProjection.project(
+                localPos.azimuth,
+                localPos.altitude,
+                deviceOrientation,
+                paintSize,
             );
+
+            if (screenPos == null) continue;
 
             final distance = (screenPos - tapPosition).distance;
             
@@ -644,10 +617,22 @@ class _InteractiveSkyPainter extends CustomPainter {
             // Selection ring
             if (isSelected) {
                 final selectionPaint = Paint()
-                    ..color = objectColor.withOpacity(0.5)
+                    ..color = const Color(0xFF7BD7FF).withOpacity(0.8)
                     ..style = PaintingStyle.stroke
-                    ..strokeWidth = 2;
-                canvas.drawCircle(screenPos, radius + 8, selectionPaint);
+                    ..strokeWidth = 1.5;
+                
+                final double r = radius + 14.0;
+                for (int i = 0; i < 4; i++) {
+                    final startAngle = (i * math.pi / 2) + (math.pi / 8); // 22.5 degree offset
+                    final sweepAngle = math.pi / 4; // 45 degree arc
+                    canvas.drawArc(
+                        Rect.fromCircle(center: screenPos, radius: r),
+                        startAngle,
+                        sweepAngle,
+                        false,
+                        selectionPaint,
+                    );
+                }
             }
 
             // Object Name
@@ -721,6 +706,151 @@ class _InteractiveSkyPainter extends CustomPainter {
             canvas.restore();
         }
 
+        // Render Edge Pointer for Selected Object (Tracking)
+        if (selectedObject != null && deviceOrientation != null) {
+            final obj = selectedObject!;
+            final localPos = CalculateSkyPositionUseCase().execute(
+                rightAscension: obj.rightAscension,
+                declination: obj.declination,
+                latitude: userLat,
+                longitude: userLon,
+                utcTime: trueNtpTime,
+            );
+
+            final double camAlt = deviceOrientation!.pitch * math.pi / 180.0;
+            final double camAz = deviceOrientation!.yaw * math.pi / 180.0;
+            final double starAlt = localPos.altitude * math.pi / 180.0;
+            final double starAz = localPos.azimuth * math.pi / 180.0;
+
+            final double deltaAz = starAz - camAz;
+            final double cosC = math.sin(camAlt) * math.sin(starAlt) +
+                                math.cos(camAlt) * math.cos(starAlt) * math.cos(deltaAz);
+
+            final double x = (math.cos(starAlt) * math.sin(deltaAz));
+            final double y = (math.cos(camAlt) * math.sin(starAlt) - 
+                              math.sin(camAlt) * math.cos(starAlt) * math.cos(deltaAz));
+
+            // Unrolled direction
+            final double dx = x;
+            final double dy = -y; // Screen Y goes down
+
+            // Apply roll
+            final angleRadians = -deviceOrientation!.roll * math.pi / 180.0;
+            final cosAngle = math.cos(angleRadians);
+            final sinAngle = math.sin(angleRadians);
+
+            final dirX = (dx * cosAngle) - (dy * sinAngle);
+            final dirY = (dx * sinAngle) + (dy * cosAngle);
+
+            final length = math.sqrt(dirX * dirX + dirY * dirY);
+            
+            // If the object is exactly at the camera center, length is 0, no pointer needed
+            if (length > 0.001) {
+                final nDirX = dirX / length;
+                final nDirY = dirY / length;
+
+                // Check if the object is actually off-screen (or behind camera)
+                bool isOffScreen = cosC <= 0.0;
+                
+                if (!isOffScreen) {
+                    const double fov = 60.0;
+                    final double focalLength = (size.width / 2) / math.tan((fov / 2) * math.pi / 180.0);
+                    final double pX = (size.width / 2) + (x / cosC) * focalLength;
+                    final double pY = (size.height / 2) - (y / cosC) * focalLength;
+                    
+                    // Unrolled to rolled:
+                    final center = Offset(size.width / 2, size.height / 2);
+                    final vector = Offset(pX, pY) - center;
+                    final rotated = center + Offset(
+                        (vector.dx * cosAngle) - (vector.dy * sinAngle),
+                        (vector.dx * sinAngle) + (vector.dy * cosAngle),
+                    );
+
+                    if (rotated.dx < 0 || rotated.dx > size.width ||
+                        rotated.dy < 0 || rotated.dy > size.height) {
+                        isOffScreen = true;
+                    }
+                }
+
+                if (isOffScreen) {
+                    // Draw edge pointer
+                    const padding = 40.0; // Distance from edge
+                    final w2 = size.width / 2 - padding;
+                    final h2 = size.height / 2 - padding;
+
+                    // Intersection with the safe area box
+                    double t = double.infinity;
+                    if (nDirX.abs() > 0.0001) {
+                        t = math.min(t, w2 / nDirX.abs());
+                    }
+                    if (nDirY.abs() > 0.0001) {
+                        t = math.min(t, h2 / nDirY.abs());
+                    }
+
+                    final edgeX = size.width / 2 + nDirX * t;
+                    final edgeY = size.height / 2 + nDirY * t;
+                    final center = Offset(edgeX, edgeY);
+
+                    // Layout the text first
+                    final textPainter = TextPainter(
+                        text: TextSpan(
+                            text: obj.name,
+                            style: const TextStyle(
+                                color: Color(0xFF7BD7FF),
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.5,
+                            ),
+                        ),
+                        textDirection: TextDirection.ltr,
+                    );
+                    textPainter.layout();
+
+                    // Calculate dynamic ring radius
+                    final double textRadius = math.sqrt(
+                        (textPainter.width / 2) * (textPainter.width / 2) + 
+                        (textPainter.height / 2) * (textPainter.height / 2)
+                    );
+                    final double ringRadius = textRadius + 8.0;
+
+                    // Draw ring
+                    final ringPaint = Paint()
+                        ..color = const Color(0xFF7BD7FF).withOpacity(0.8)
+                        ..style = PaintingStyle.stroke
+                        ..strokeWidth = 2.5;
+                    canvas.drawCircle(center, ringRadius, ringPaint);
+
+                    // Draw text inside the ring
+                    textPainter.paint(
+                        canvas, 
+                        center - Offset(textPainter.width / 2, textPainter.height / 2)
+                    );
+
+                    // Draw an arrow pointing outward from the ring
+                    final arrowPaint = Paint()
+                        ..color = const Color(0xFF7BD7FF)
+                        ..style = PaintingStyle.fill;
+                    
+                    final tip = center + Offset(nDirX * (ringRadius + 16), nDirY * (ringRadius + 16));
+                    final baseCenter = center + Offset(nDirX * ringRadius, nDirY * ringRadius);
+                    
+                    final perpX = -nDirY * 8;
+                    final perpY = nDirX * 8;
+
+                    final p1 = baseCenter + Offset(perpX, perpY);
+                    final p2 = baseCenter - Offset(perpX, perpY);
+
+                    final path = Path()
+                        ..moveTo(tip.dx, tip.dy)
+                        ..lineTo(p1.dx, p1.dy)
+                        ..lineTo(p2.dx, p2.dy)
+                        ..close();
+                    
+                    canvas.drawPath(path, arrowPaint);
+                }
+            }
+        }
+
         // Draw cardinal directions
         if (deviceOrientation != null) {
             final textPainter = TextPainter(textDirection: TextDirection.ltr);
@@ -790,50 +920,7 @@ class _InteractiveSkyPainter extends CustomPainter {
         Size screenSize,
     ) {
         if (deviceOrientation == null) return null;
-
-        final double camAlt = deviceOrientation!.pitch * math.pi / 180.0;
-        final double camAz = deviceOrientation!.yaw * math.pi / 180.0;
-        final double objAlt = altitude * math.pi / 180.0;
-        final double objAz = azimuth * math.pi / 180.0;
-
-        // Gnomonic Projection
-        final double deltaAz = objAz - camAz;
-        final double cosC = math.sin(camAlt) * math.sin(objAlt) +
-                            math.cos(camAlt) * math.cos(objAlt) * math.cos(deltaAz);
-
-        // If cosC <= 0, the object is physically behind the user
-        if (cosC <= 0.0) return null; 
-
-        final double x = (math.cos(objAlt) * math.sin(deltaAz)) / cosC;
-        final double y = (math.cos(camAlt) * math.sin(objAlt) - 
-                          math.sin(camAlt) * math.cos(objAlt) * math.cos(deltaAz)) / cosC;
-
-        // Map to pixels (Assuming a 60-degree Field of View)
-        const double fov = 60.0; 
-        final double focalLength = (screenSize.width / 2) / math.tan((fov / 2) * math.pi / 180.0);
-
-        final double screenX = (screenSize.width / 2) + (x * focalLength);
-        final double screenY = (screenSize.height / 2) - (y * focalLength);
-
-        // Handle Phone Roll (twisting)
-        final unrolledOffset = Offset(screenX, screenY);
-        return _rotateAroundCenter(unrolledOffset, screenSize, -deviceOrientation!.roll * math.pi / 180.0);
-    }
-
-    Offset _rotateAroundCenter(Offset point, Size screenSize, double angleRadians) {
-        if (angleRadians == 0.0) {
-            return point;
-        }
-
-        final center = Offset(screenSize.width / 2, screenSize.height / 2);
-        final vector = point - center;
-        final cosAngle = math.cos(angleRadians);
-        final sinAngle = math.sin(angleRadians);
-
-        return center + Offset(
-            (vector.dx * cosAngle) - (vector.dy * sinAngle),
-            (vector.dx * sinAngle) + (vector.dy * cosAngle),
-        );
+        return SkyProjection.project(azimuth, altitude, deviceOrientation!, screenSize);
     }
 
     Color _getColorForType(ObjectType type) {
@@ -853,4 +940,54 @@ class _InteractiveSkyPainter extends CustomPainter {
         oldDelegate.userLat != userLat ||
         oldDelegate.userLon != userLon ||
         oldDelegate.ntpTimeOffset != ntpTimeOffset;
+}
+
+class SkyProjection {
+    /// Projects a celestial object's Azimuth/Altitude to 2D Screen coordinates using Gnomonic Projection
+    static Offset? project(
+        double azimuth,
+        double altitude,
+        DeviceOrientation orientation,
+        Size screenSize,
+    ) {
+        final double camAlt = orientation.pitch * math.pi / 180.0;
+        final double camAz = orientation.yaw * math.pi / 180.0;
+        final double objAlt = altitude * math.pi / 180.0;
+        final double objAz = azimuth * math.pi / 180.0;
+
+        // Gnomonic Projection
+        final double deltaAz = objAz - camAz;
+        final double cosC = math.sin(camAlt) * math.sin(objAlt) +
+                            math.cos(camAlt) * math.cos(objAlt) * math.cos(deltaAz);
+
+        // If cosC <= 0, the object is physically behind the user's camera plane
+        if (cosC <= 0.0) return null; 
+
+        final double x = (math.cos(objAlt) * math.sin(deltaAz)) / cosC;
+        final double y = (math.cos(camAlt) * math.sin(objAlt) - 
+                          math.sin(camAlt) * math.cos(objAlt) * math.cos(deltaAz)) / cosC;
+
+        const double fov = 60.0; 
+        final double focalLength = (screenSize.width / 2) / math.tan((fov / 2) * math.pi / 180.0);
+
+        final double screenX = (screenSize.width / 2) + (x * focalLength);
+        final double screenY = (screenSize.height / 2) - (y * focalLength);
+
+        return rotateAroundCenter(Offset(screenX, screenY), screenSize, -orientation.roll * math.pi / 180.0);
+    }
+
+    /// Rotates a point around the center of the screen to account for device roll
+    static Offset rotateAroundCenter(Offset point, Size screenSize, double angleRadians) {
+        if (angleRadians == 0.0) return point;
+
+        final center = Offset(screenSize.width / 2, screenSize.height / 2);
+        final vector = point - center;
+        final cosAngle = math.cos(angleRadians);
+        final sinAngle = math.sin(angleRadians);
+
+        return center + Offset(
+            (vector.dx * cosAngle) - (vector.dy * sinAngle),
+            (vector.dx * sinAngle) + (vector.dy * cosAngle),
+        );
+    }
 }
