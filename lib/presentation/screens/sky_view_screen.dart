@@ -29,10 +29,15 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF0A1020), Color(0xFF111827), Color(0xFF050814)],
+          gradient: RadialGradient(
+            center: Alignment(-0.3, -0.6),
+            radius: 1.5,
+            colors: [
+              Color(0xFF161933), // Deep galactic indigo
+              Color(0xFF0C0F1A), // Mid void blue
+              Color(0xFF040508), // Pure space black
+            ],
+            stops: [0.1, 0.6, 1.0],
           ),
         ),
         child: SafeArea(
@@ -723,8 +728,18 @@ class _InteractiveSkyPainter extends CustomPainter {
             canvas.rotate(-deviceOrientation!.roll * math.pi / 180.0);
             canvas.translate(-size.width / 2, -size.height / 2);
 
+            double groundOpacity = 0.95;
+            double horizonOpacity = 0.5;
+            
+            if (deviceOrientation!.pitch < 0) {
+                // Fade out when looking downwards. Completely transparent at -45 degrees.
+                final factor = (1.0 - (deviceOrientation!.pitch.abs() / 45.0)).clamp(0.0, 1.0);
+                groundOpacity = 0.95 * factor;
+                horizonOpacity = 0.5 * factor;
+            }
+
             final Paint groundPaint = Paint()
-                ..color = const Color(0xF2091A0E)
+                ..color = const Color(0xFF091A0E).withValues(alpha: groundOpacity)
                 ..style = PaintingStyle.fill;
             
             final Rect groundRect = Rect.fromLTRB(
@@ -736,7 +751,7 @@ class _InteractiveSkyPainter extends CustomPainter {
             canvas.drawRect(groundRect, groundPaint);
             
             final Paint horizonLinePaint = Paint()
-                ..color = Colors.green.withValues(alpha: 0.5)
+                ..color = Colors.green.withValues(alpha: horizonOpacity)
                 ..strokeWidth = 2.0
                 ..style = PaintingStyle.stroke;
             canvas.drawLine(
