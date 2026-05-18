@@ -112,7 +112,7 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                     Positioned(
                       top: 16,
                       right: 20,
-                      child: _CompassBadge(),
+                      child: _CompassBadge(yaw: deviceOrientation?.yaw ?? 0.0),
                     ),
                     Padding(
                       padding: const EdgeInsets.all(20),
@@ -395,8 +395,9 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
             final distance = (screenPos - tapPosition).distance;
             
             // Calculate visual radius based on magnitude
+            final isSun = obj.name.toLowerCase() == 'sun';
             final brightness = 5.0 - (obj.magnitude * 0.8).clamp(0, 4.5);
-            final visualRadius = brightness.clamp(2.0, 8.0);
+            final visualRadius = isSun ? 24.0 : brightness.clamp(2.0, 8.0);
 
             // Tap must be within the visual circle with small 1.2x buffer for precision
             final tapThreshold = visualRadius * 1.2;
@@ -447,6 +448,24 @@ PageRouteBuilder<void> _route(Widget child) {
 }
 
 class _CompassBadge extends StatelessWidget {
+  const _CompassBadge({super.key, required this.yaw});
+  final double yaw;
+
+  String _getDirection() {
+    double normalizedYaw = yaw % 360;
+    if (normalizedYaw < 0) normalizedYaw += 360;
+    
+    if (normalizedYaw >= 337.5 || normalizedYaw < 22.5) return 'N';
+    if (normalizedYaw >= 22.5 && normalizedYaw < 67.5) return 'NE';
+    if (normalizedYaw >= 67.5 && normalizedYaw < 112.5) return 'E';
+    if (normalizedYaw >= 112.5 && normalizedYaw < 157.5) return 'SE';
+    if (normalizedYaw >= 157.5 && normalizedYaw < 202.5) return 'S';
+    if (normalizedYaw >= 202.5 && normalizedYaw < 247.5) return 'SW';
+    if (normalizedYaw >= 247.5 && normalizedYaw < 292.5) return 'W';
+    if (normalizedYaw >= 292.5 && normalizedYaw < 337.5) return 'NW';
+    return 'N';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -465,29 +484,14 @@ class _CompassBadge extends StatelessWidget {
         ],
       ),
       child: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: const [
-            Text(
-              'N',
-              style: TextStyle(
-                color: Color(0xFF90D6FF),
-                fontWeight: FontWeight.w700,
-                letterSpacing: 2,
-                fontSize: 18,
-              ),
-            ),
-            SizedBox(height: 2),
-            Text(
-              'TAP',
-              style: TextStyle(
-                color: Color(0xFF90D6FF),
-                fontSize: 8,
-                fontWeight: FontWeight.w500,
-                letterSpacing: 0.5,
-              ),
-            ),
-          ],
+        child: Text(
+          _getDirection(),
+          style: const TextStyle(
+            color: Color(0xFF90D6FF),
+            fontWeight: FontWeight.w700,
+            letterSpacing: 2,
+            fontSize: 20,
+          ),
         ),
       ),
     );
@@ -609,8 +613,15 @@ class _InteractiveSkyPainter extends CustomPainter {
             }
 
             final isSelected = selectedObject?.id == obj.id;
+            final isSun = obj.name.toLowerCase() == 'sun';
             final brightness = 5.0 - (obj.magnitude * 0.8).clamp(0, 4.5);
-            final radius = isSelected ? 12.0 : brightness.clamp(2.0, 8.0);
+            
+            double radius;
+            if (isSun) {
+                radius = isSelected ? 30.0 : 24.0;
+            } else {
+                radius = isSelected ? 12.0 : brightness.clamp(2.0, 8.0);
+            }
 
             // Determine color by object type
             final objectColor = _getColorForType(obj.type);
@@ -636,6 +647,46 @@ class _InteractiveSkyPainter extends CustomPainter {
                 canvas.drawCircle(screenPos, radius + 8, selectionPaint);
             }
         }
+
+        // Draw cardinal directions
+        if (deviceOrientation != null) {
+            final textPainter = TextPainter(textDirection: TextDirection.ltr);
+            final directions = {
+                'N': 0.0,
+                'NE': 45.0,
+                'E': 90.0,
+                'SE': 135.0,
+                'S': 180.0,
+                'SW': 225.0,
+                'W': 270.0,
+                'NW': 315.0,
+            };
+
+            for (final entry in directions.entries) {
+                final screenPos = _calculateScreenPositionFromAzAlt(entry.value, 0.0, size);
+                if (screenPos == null) continue;
+
+                if (screenPos.dx < -50 || screenPos.dx > size.width + 50 ||
+                    screenPos.dy < -50 || screenPos.dy > size.height + 50) {
+                    continue;
+                }
+
+                textPainter.text = TextSpan(
+                    text: entry.key,
+                    style: TextStyle(
+                        color: Colors.white.withOpacity(0.4),
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 2,
+                    ),
+                );
+                textPainter.layout();
+                textPainter.paint(
+                    canvas, 
+                    screenPos - Offset(textPainter.width / 2, textPainter.height / 2)
+                );
+            }
+        }
     }
 
     Offset? _calculateScreenPosition(
@@ -657,9 +708,19 @@ class _InteractiveSkyPainter extends CustomPainter {
             utcTime: time,
         );
 
+        return _calculateScreenPositionFromAzAlt(localPosition.azimuth, localPosition.altitude, screenSize);
+    }
+
+    Offset? _calculateScreenPositionFromAzAlt(
+        double azimuth,
+        double altitude,
+        Size screenSize,
+    ) {
+        if (deviceOrientation == null) return null;
+
         // Compare star compass (Azimuth) to phone compass (Yaw)
-        double yawDiff = _normalizeAngleDelta(localPosition.azimuth - deviceOrientation!.yaw);
-        double pitchDiff = localPosition.altitude - deviceOrientation!.pitch;
+        double yawDiff = _normalizeAngleDelta(azimuth - deviceOrientation!.yaw);
+        double pitchDiff = altitude - deviceOrientation!.pitch;
 
         // Map to pixels (Assuming a 60-degree Field of View)
         const double fov = 60.0; 
