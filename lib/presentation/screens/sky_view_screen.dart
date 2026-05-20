@@ -78,10 +78,6 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                             },
                             onScaleUpdate: (details) {
                               setState(() {
-                                if (_selectedObject != null) {
-                                  _selectedObject = null;
-                                }
-                                
                                 _manualYaw -= details.focalPointDelta.dx * 0.2 / _zoomScale;
                                 _manualYaw %= 360.0;
                                 
