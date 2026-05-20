@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../../domain/entities/celestial_object.dart';
@@ -108,7 +106,6 @@ class CelestialObjectDetailScreen extends StatelessWidget {
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 42,
-                            fontFamily: 'serif',
                             height: 1.0,
                           ),
                         ),
@@ -328,7 +325,7 @@ class _InfoRow extends StatelessWidget {
           ),
           const SizedBox(width: 14),
           Expanded(
-            child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
+            child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
           ),
           const SizedBox(width: 12),
           Column(

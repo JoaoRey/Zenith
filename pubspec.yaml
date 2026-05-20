@@ -50,6 +50,7 @@ dependencies:
   google_sign_in: ^6.1.0
   dchs_motion_sensors: ^2.0.2
   astronomia: ^0.3.2
+  google_fonts: ^8.1.0
 
 dev_dependencies:
   flutter_test:

@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'firebase_options.dart';
 
 import 'presentation/auth_gate.dart';
@@ -40,6 +41,7 @@ class MyApp extends StatelessWidget {
                 brightness: Brightness.dark,
             ),
             useMaterial3: true,
+            fontFamily: GoogleFonts.inter().fontFamily,
         ),
             home: const AuthGate(),
         );
