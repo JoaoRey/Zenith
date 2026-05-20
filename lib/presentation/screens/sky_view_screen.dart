@@ -829,7 +829,8 @@ class _InteractiveSkyPainter extends CustomPainter {
         final double cosCamAz = math.cos(camAzRad);
 
         // Projection constants (constant for entire frame)
-        final double focalLength = (size.width / 2) / math.tan((dynamicFov / 2) * deg2rad);
+        // Focal length for Stereographic projection
+        final double focalLength = (size.width / 2) / (2.0 * math.tan((dynamicFov / 4) * deg2rad));
         final double halfW = size.width / 2;
         final double halfH = size.height / 2;
 
@@ -882,13 +883,16 @@ class _InteractiveSkyPainter extends CustomPainter {
             double azRad = math.acos((cosAzNum / cosAzDen).clamp(-1.0, 1.0));
             if (math.sin(haRad) > 0) azRad = (2 * math.pi) - azRad;
 
-            // Gnomonic projection (Az/Alt → screen)
+            // Stereographic projection (Az/Alt → screen)
             final double deltaAz = azRad - camAzRad;
             final double cosC = sinCamAlt * sinAlt + cosCamAlt * cosAlt * math.cos(deltaAz);
-            if (cosC <= 0.0) continue; // Behind camera
+            
+            // Prevent division by zero at the exact anti-zenith
+            if (cosC <= -0.99) continue; 
 
-            final double projX = (cosAlt * math.sin(deltaAz)) / cosC;
-            final double projY = (cosCamAlt * sinAlt - sinCamAlt * cosAlt * math.cos(deltaAz)) / cosC;
+            final double k = 2.0 / (1.0 + cosC);
+            final double projX = k * (cosAlt * math.sin(deltaAz));
+            final double projY = k * (cosCamAlt * sinAlt - sinCamAlt * cosAlt * math.cos(deltaAz));
 
             final double rawX = halfW + projX * focalLength;
             final double rawY = halfH - projY * focalLength;
@@ -1016,55 +1020,84 @@ class _InteractiveSkyPainter extends CustomPainter {
 
         // Draw the ground to obscure objects below the horizon
         if (deviceOrientation != null) {
-            final double camAlt = deviceOrientation!.pitch * math.pi / 180.0;
-            // Clamp to avoid math.tan(90) returning infinity
-            final double clampedCamAlt = camAlt.clamp(-89.9 * math.pi / 180.0, 89.9 * math.pi / 180.0);
+            double camAlt = deviceOrientation!.pitch * math.pi / 180.0;
+            // Prevent exact zero to avoid division by zero in tan/sin
+            if (camAlt == 0.0) camAlt = 0.0001; 
             
-            // Replicate the projection constants
-            const double fov = 60.0;
-            final double focalLength = (size.width / 2) / math.tan((fov / 2) * math.pi / 180.0);
-            
-            // The horizon line in unrolled screen coordinates
-            final double horizonY = (size.height / 2) + math.tan(clampedCamAlt) * focalLength;
-
             canvas.save();
-            
-            // Apply the same roll rotation to the ground as we do for the celestial objects
             canvas.translate(size.width / 2, size.height / 2);
             canvas.rotate(-deviceOrientation!.roll * math.pi / 180.0);
-            canvas.translate(-size.width / 2, -size.height / 2);
-
+            
             double groundOpacity = 0.95;
             double horizonOpacity = 0.5;
             
             if (deviceOrientation!.pitch < 0) {
-                // Fade out when looking downwards. Completely transparent at -45 degrees.
+                // Fade out when looking downwards
                 final factor = (1.0 - (deviceOrientation!.pitch.abs() / 45.0)).clamp(0.0, 1.0);
-                groundOpacity = 0.95 * factor;
-                horizonOpacity = 0.5 * factor;
+                groundOpacity = 0.3 + (0.95 - 0.3) * factor;
+                horizonOpacity = 0.15 + (0.5 - 0.15) * factor;
             }
 
             final Paint groundPaint = Paint()
                 ..color = const Color(0xFF091A0E).withValues(alpha: groundOpacity)
                 ..style = PaintingStyle.fill;
             
-            final Rect groundRect = Rect.fromLTRB(
-                -size.width * 2, 
-                horizonY, 
-                size.width * 3, 
-                size.height * 3
-            );
-            canvas.drawRect(groundRect, groundPaint);
-            
             final Paint horizonLinePaint = Paint()
                 ..color = Colors.green.withValues(alpha: horizonOpacity)
                 ..strokeWidth = 2.0
                 ..style = PaintingStyle.stroke;
-            canvas.drawLine(
-                Offset(-size.width * 2, horizonY),
-                Offset(size.width * 3, horizonY),
-                horizonLinePaint,
-            );
+
+            // When pitch is very close to 0, the stereographic circle becomes enormous.
+            // Calculate the radius of the stereographic horizon circle
+            final double radius = (2.0 / math.sin(camAlt.abs())) * focalLength;
+            final double w = size.width * 2;
+            
+            // If the radius is extremely large, calculating (-centerY + radius) causes catastrophic 
+            // floating point cancellation, resulting in rapid jittering ("flashing broken lines").
+            // We solve this by using a numerically stable Taylor expansion (Parabola) for large radii.
+            if (radius > w * 3.0) {
+                final double sign = camAlt > 0 ? 1.0 : -1.0;
+                
+                // Stable calculation of y at screen center (avoids huge - huge = jitter)
+                final double y0 = 2.0 * math.tan(camAlt / 2.0) * focalLength;
+                
+                // Parabolic depth approximation: x^2 / 2r
+                final double depth = (w * w) / (2.0 * radius);
+                
+                final double yW = y0 - sign * depth;
+                final double controlY = y0 + sign * depth;
+                
+                final Path groundPath = Path()
+                    ..moveTo(-w, yW)
+                    ..quadraticBezierTo(0, controlY, w, yW)
+                    ..lineTo(w, size.height * 3)
+                    ..lineTo(-w, size.height * 3)
+                    ..close();
+                
+                canvas.drawPath(groundPath, groundPaint);
+                
+                final Path linePath = Path()
+                    ..moveTo(-w, yW)
+                    ..quadraticBezierTo(0, controlY, w, yW);
+                canvas.drawPath(linePath, horizonLinePaint);
+            } else {
+                final double centerY = (2.0 / math.tan(camAlt)) * focalLength;
+                
+                if (camAlt > 0) {
+                    // Looking up: Ground is outside the horizon circle
+                    final Path groundPath = Path()
+                        ..fillType = PathFillType.evenOdd
+                        ..addRect(Rect.fromLTRB(-size.width * 3, -size.height * 3, size.width * 3, size.height * 3))
+                        ..addOval(Rect.fromCircle(center: Offset(0, -centerY), radius: radius));
+                    
+                    canvas.drawPath(groundPath, groundPaint);
+                    canvas.drawOval(Rect.fromCircle(center: Offset(0, -centerY), radius: radius), horizonLinePaint);
+                } else {
+                    // Looking down: Ground is inside the horizon circle
+                    canvas.drawOval(Rect.fromCircle(center: Offset(0, -centerY), radius: radius), groundPaint);
+                    canvas.drawOval(Rect.fromCircle(center: Offset(0, -centerY), radius: radius), horizonLinePaint);
+                }
+            }
 
             canvas.restore();
         }
@@ -1302,19 +1335,20 @@ class SkyProjection {
         final double objAlt = altitude * math.pi / 180.0;
         final double objAz = azimuth * math.pi / 180.0;
 
-        // Gnomonic Projection
+        // Stereographic Projection
         final double deltaAz = objAz - camAz;
         final double cosC = math.sin(camAlt) * math.sin(objAlt) +
                             math.cos(camAlt) * math.cos(objAlt) * math.cos(deltaAz);
 
-        // If cosC <= 0, the object is physically behind the user's camera plane
-        if (cosC <= 0.0) return null; 
+        // Anti-zenith cutoff for stereographic
+        if (cosC <= -0.99) return null; 
 
-        final double x = (math.cos(objAlt) * math.sin(deltaAz)) / cosC;
-        final double y = (math.cos(camAlt) * math.sin(objAlt) - 
-                          math.sin(camAlt) * math.cos(objAlt) * math.cos(deltaAz)) / cosC;
+        final double k = 2.0 / (1.0 + cosC);
+        final double x = k * (math.cos(objAlt) * math.sin(deltaAz));
+        final double y = k * (math.cos(camAlt) * math.sin(objAlt) - 
+                          math.sin(camAlt) * math.cos(objAlt) * math.cos(deltaAz));
 
-        final double focalLength = (screenSize.width / 2) / math.tan((fov / 2) * math.pi / 180.0);
+        final double focalLength = (screenSize.width / 2) / (2.0 * math.tan((fov / 4) * math.pi / 180.0));
 
         final double screenX = (screenSize.width / 2) + (x * focalLength);
         final double screenY = (screenSize.height / 2) - (y * focalLength);
