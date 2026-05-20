@@ -30,6 +30,16 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant SkyViewScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialSelection?.id != oldWidget.initialSelection?.id) {
+      setState(() {
+        _selectedObject = widget.initialSelection;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final skyState = ref.watch(skyViewControllerProvider);
     final deviceOrientation = skyState.deviceOrientation;
