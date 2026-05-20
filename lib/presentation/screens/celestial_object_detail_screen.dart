@@ -20,7 +20,7 @@ class CelestialObjectDetailScreen extends StatelessWidget {
           child: Column(
             children: [
               Expanded(
-                flex: 4,
+                flex: 3,
                 child: Stack(
                   children: [
                     Positioned.fill(
@@ -75,12 +75,12 @@ class CelestialObjectDetailScreen extends StatelessWidget {
               ),
               const SizedBox(height: 0),
               Expanded(
-                flex: 6,
+                flex: 7,
                 child: Container(
                   width: double.infinity,
                   decoration: BoxDecoration(
                     color: const Color(0xFF202433),
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(34)),
+                    borderRadius: BorderRadius.circular(34),
                     boxShadow: [
                       BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 28, offset: const Offset(0, -8)),
                     ],
@@ -90,17 +90,7 @@ class CelestialObjectDetailScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Center(
-                          child: Container(
-                            width: 46,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 22),
+
                         Text(
                           object.headline,
                           textAlign: TextAlign.center,
