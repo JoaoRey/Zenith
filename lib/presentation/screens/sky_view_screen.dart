@@ -1122,12 +1122,17 @@ class _InteractiveSkyPainter extends CustomPainter {
             final double starAz = localPos.azimuth * math.pi / 180.0;
 
             final double deltaAz = starAz - camAz;
-            final double cosC = math.sin(camAlt) * math.sin(starAlt) +
-                                math.cos(camAlt) * math.cos(starAlt) * math.cos(deltaAz);
+            final double sinCamAlt = math.sin(camAlt);
+            final double cosCamAlt = math.cos(camAlt);
+            final double sinStarAlt = math.sin(starAlt);
+            final double cosStarAlt = math.cos(starAlt);
 
-            final double x = (math.cos(starAlt) * math.sin(deltaAz));
-            final double y = (math.cos(camAlt) * math.sin(starAlt) - 
-                              math.sin(camAlt) * math.cos(starAlt) * math.cos(deltaAz));
+            final double cosC = sinCamAlt * sinStarAlt +
+                                cosCamAlt * cosStarAlt * math.cos(deltaAz);
+
+            final double x = cosStarAlt * math.sin(deltaAz);
+            final double y = (cosCamAlt * sinStarAlt - 
+                              sinCamAlt * cosStarAlt * math.cos(deltaAz));
 
             // Unrolled direction
             final double dx = x;
@@ -1148,34 +1153,29 @@ class _InteractiveSkyPainter extends CustomPainter {
                 final nDirX = dirX / length;
                 final nDirY = dirY / length;
 
-                // Check if the object is actually off-screen (or behind camera)
-                bool isOffScreen = cosC <= 0.0;
-                
-                if (!isOffScreen) {
-                    final double fov = dynamicFov;
-                    final double focalLength = (size.width / 2) / math.tan((fov / 2) * math.pi / 180.0);
-                    final double pX = (size.width / 2) + (x / cosC) * focalLength;
-                    final double pY = (size.height / 2) - (y / cosC) * focalLength;
-                    
-                    // Unrolled to rolled:
-                    final center = Offset(size.width / 2, size.height / 2);
-                    final vector = Offset(pX, pY) - center;
-                    final rotated = center + Offset(
-                        (vector.dx * cosAngle) - (vector.dy * sinAngle),
-                        (vector.dx * sinAngle) + (vector.dy * cosAngle),
-                    );
+                final projected = SkyProjection.project(
+                    localPos.azimuth,
+                    localPos.altitude,
+                    deviceOrientation!,
+                    size,
+                    dynamicFov,
+                );
 
-                    if (rotated.dx < 0 || rotated.dx > size.width ||
-                        rotated.dy < 0 || rotated.dy > size.height) {
-                        isOffScreen = true;
-                    }
-                }
+                const edgePadding = 32.0;
+                final safeRect = Rect.fromLTWH(
+                    edgePadding,
+                    edgePadding,
+                    size.width - edgePadding * 2,
+                    size.height - edgePadding * 2,
+                );
+
+                // Check if the object is actually off-screen (or behind camera)
+                final bool isOffScreen = cosC <= 0.0 || projected == null || !safeRect.contains(projected);
 
                 if (isOffScreen) {
                     // Draw edge pointer
-                    const padding = 40.0; // Distance from edge
-                    final w2 = size.width / 2 - padding;
-                    final h2 = size.height / 2 - padding;
+                    final w2 = safeRect.width / 2;
+                    final h2 = safeRect.height / 2;
 
                     // Intersection with the safe area box
                     double t = double.infinity;
@@ -1186,8 +1186,8 @@ class _InteractiveSkyPainter extends CustomPainter {
                         t = math.min(t, h2 / nDirY.abs());
                     }
 
-                    final edgeX = size.width / 2 + nDirX * t;
-                    final edgeY = size.height / 2 + nDirY * t;
+                    final edgeX = safeRect.center.dx + nDirX * t;
+                    final edgeY = safeRect.center.dy + nDirY * t;
                     final center = Offset(edgeX, edgeY);
 
                     // Layout the text first
