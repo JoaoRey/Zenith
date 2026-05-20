@@ -100,7 +100,7 @@ class CelestialObjectDetailScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 22),
                         Text(
-                          'WINTER CONSTELLATION',
+                          object.headline,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.55),
@@ -120,36 +120,52 @@ class CelestialObjectDetailScreen extends StatelessWidget {
                             height: 1.0,
                           ),
                         ),
+                        if (object.designation != null) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            object.designation!,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.5),
+                              fontSize: 14,
+                              letterSpacing: 2.0,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 22),
-                        const Text(
-                          'THE STELLAR CORE',
+                        Text(
+                          '${object.categoryLabel.toUpperCase()} DATA',
                           style: TextStyle(
-                            color: Color(0xFF7FA7C9),
+                            color: object.accentColor,
                             letterSpacing: 2,
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                         const SizedBox(height: 12),
-                        _StarRow(
-                          name: object.name == 'Orion' ? 'Betelgeuse' : 'Alpha Core',
-                          designation: object.name == 'Orion' ? 'Alpha Orionis' : object.categoryLabel,
+                        _InfoRow(
+                          title: 'APPARENT MAGNITUDE',
                           value: object.magnitude.toStringAsFixed(2),
+                          subtitle: 'MAGNITUDE',
                           accentColor: object.accentColor,
+                          icon: Icons.brightness_high,
                         ),
                         const SizedBox(height: 10),
-                        _StarRow(
-                          name: object.name == 'Orion' ? 'Rigel' : 'Primary Node',
-                          designation: object.name == 'Orion' ? 'Beta Orionis' : object.categoryLabel,
-                          value: '0.18',
+                        _InfoRow(
+                          title: 'DISTANCE',
+                          value: object.distanceLy != null ? '${object.distanceLy} ly' : 'Unknown',
+                          subtitle: 'LIGHTYEARS',
                           accentColor: object.accentColor,
+                          icon: Icons.straighten,
                         ),
                         const SizedBox(height: 10),
-                        _StarRow(
-                          name: object.name == 'Orion' ? 'Bellatrix' : 'Secondary Node',
-                          designation: object.name == 'Orion' ? 'Gamma Orionis' : object.categoryLabel,
-                          value: '1.64',
+                        _InfoRow(
+                          title: 'SPECTRAL TYPE',
+                          value: object.spectralType ?? 'N/A',
+                          subtitle: 'CLASSIFICATION',
                           accentColor: object.accentColor,
+                          icon: Icons.waves,
                         ),
                         const SizedBox(height: 18),
                         Text(
@@ -273,13 +289,20 @@ class _ConstellationMarkerPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-class _StarRow extends StatelessWidget {
-  const _StarRow({required this.name, required this.designation, required this.value, required this.accentColor});
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({
+    required this.title,
+    required this.value,
+    required this.subtitle,
+    required this.accentColor,
+    required this.icon,
+  });
 
-  final String name;
-  final String designation;
+  final String title;
   final String value;
+  final String subtitle;
   final Color accentColor;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -298,26 +321,20 @@ class _StarRow extends StatelessWidget {
               color: accentColor.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: Icon(Icons.star, color: accentColor, size: 20),
+            child: Icon(icon, color: accentColor, size: 20),
           ),
           const SizedBox(width: 14),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(name, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 2),
-                Text(designation, style: TextStyle(color: Colors.white.withValues(alpha: 0.46), fontSize: 12, letterSpacing: 1.0)),
-              ],
-            ),
+            child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
           ),
           const SizedBox(width: 12),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text('$value mag', style: TextStyle(color: accentColor, fontSize: 14, fontWeight: FontWeight.w700)),
+              Text(value, style: TextStyle(color: accentColor, fontSize: 14, fontWeight: FontWeight.w700)),
               const SizedBox(height: 2),
-              Text('LUMINOSITY', style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 11, letterSpacing: 1.2)),
+              Text(subtitle, style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 11, letterSpacing: 1.2)),
             ],
           ),
         ],

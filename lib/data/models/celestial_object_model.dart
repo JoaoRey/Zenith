@@ -9,6 +9,11 @@ class CelestialObjectModel extends CelestialObject {
         required super.rightAscension,
         required super.declination,
         required super.magnitude,
+        super.distanceLy,
+        super.spectralType,
+        super.constellation,
+        super.colorIndex,
+        super.designation,
     });
 
     factory CelestialObjectModel.fromJson(Map<String, dynamic> json) {
@@ -24,6 +29,11 @@ class CelestialObjectModel extends CelestialObject {
             rightAscension: _safeNumToDouble(rawRightAscension),
             declination: _safeNumToDouble(rawDeclination),
             magnitude: _safeNumToDouble(rawMagnitude),
+            distanceLy: (json['distanceLy'] as num?)?.toDouble(),
+            spectralType: json['spectralType'] as String?,
+            constellation: json['constellation'] as String?,
+            colorIndex: (json['colorIndex'] as num?)?.toDouble(),
+            designation: json['designation'] as String?,
         );
     }
 
@@ -42,6 +52,11 @@ class CelestialObjectModel extends CelestialObject {
             rightAscension: (map['right_ascension'] as num).toDouble(),
             declination: (map['declination'] as num).toDouble(),
             magnitude: (map['magnitude'] as num).toDouble(),
+            distanceLy: map['distance_ly'] != null ? (map['distance_ly'] as num).toDouble() : null,
+            spectralType: map['spectral_type'] as String?,
+            constellation: map['constellation'] as String?,
+            colorIndex: map['color_index'] != null ? (map['color_index'] as num).toDouble() : null,
+            designation: map['designation'] as String?,
         );
     }
 
@@ -53,6 +68,11 @@ class CelestialObjectModel extends CelestialObject {
             'right_ascension': rightAscension,
             'declination': declination,
             'magnitude': magnitude,
+            'distance_ly': distanceLy,
+            'spectral_type': spectralType,
+            'constellation': constellation,
+            'color_index': colorIndex,
+            'designation': designation,
             'last_updated': lastUpdatedIso,
         };
     }

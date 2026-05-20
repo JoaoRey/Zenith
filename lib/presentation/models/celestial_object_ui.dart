@@ -44,28 +44,22 @@ extension CelestialObjectUi on CelestialObject {
   }
 
   String get headline {
-    switch (type) {
-      case ObjectType.constellation:
-        return 'THE GREAT BEAR';
-      case ObjectType.star:
-        return 'SOLAR ENTITY';
-      case ObjectType.planet:
-        return 'WANDERING BODY';
-      case ObjectType.satellite:
-        return 'ORBITAL OBJECT';
+    if (constellation != null && constellation!.isNotEmpty) {
+      return "CONSTELLATION ${constellation!.toUpperCase()}";
     }
+    return categoryLabel.toUpperCase();
   }
 
   String get shortDescription {
-    switch (type) {
-      case ObjectType.constellation:
-        return 'Visible across the northern sky and useful as an orientation marker.';
-      case ObjectType.star:
-        return 'Bright stellar source with stable visibility in this segment of the sky.';
-      case ObjectType.planet:
-        return 'A moving target currently near the ecliptic and easy to track.';
-      case ObjectType.satellite:
-        return 'An orbiting object that can be spotted during selected passes.';
+    if (type == ObjectType.star && spectralType != null && distanceLy != null) {
+      return '$name is a class $spectralType star located $distanceLy lightyears away in the constellation of $constellation.';
+    } else if (type == ObjectType.planet) {
+      return '$name is a planetary body in our solar system.';
+    } else if (type == ObjectType.satellite) {
+      return '$name is an orbiting satellite.';
+    } else if (type == ObjectType.constellation) {
+      return '$name is a prominent constellation in the sky.';
     }
+    return 'A celestial object located at RA: ${rightAscension.toStringAsFixed(2)}, Dec: ${declination.toStringAsFixed(2)}.';
   }
 }
