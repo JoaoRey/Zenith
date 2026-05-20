@@ -854,7 +854,10 @@ class _InteractiveSkyPainter extends CustomPainter {
             if (obj.type == ObjectType.star) {
                 if (obj.magnitude > magnitudeLimit) {
                     pastStarLimit = true;
-                    continue;
+                    // ALWAYS render the selected object so the user doesn't lose track of it when zooming out
+                    if (selectedObject == null || obj.id != selectedObject!.id) {
+                        continue;
+                    }
                 }
             } else if (pastStarLimit) {
                 // We've passed all visible stars. Only non-star objects remain
