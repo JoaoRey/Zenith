@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -82,17 +84,22 @@ class CelestialObjectDetailScreen extends ConsumerWidget {
                                 duration: const Duration(milliseconds: 500),
                                 child: wikiAsync.maybeWhen(
                                   data: (wikiData) {
-                                    if (wikiData?.imageUrl != null) {
+                                    final imagePath = wikiData?.imagePath;
+                                    final imageUrl = wikiData?.imageUrl;
+                                    ImageProvider? imageProvider;
+                                    if (imagePath != null) {
+                                      imageProvider = FileImage(File(imagePath));
+                                    } else if (imageUrl != null) {
+                                      imageProvider = NetworkImage(imageUrl);
+                                    }
+
+                                    if (imageProvider != null) {
                                       return Container(
                                         key: const ValueKey('wiki_image'),
                                         width: 140,
                                         height: 140,
                                         decoration: BoxDecoration(
                                           shape: BoxShape.circle,
-                                          image: DecorationImage(
-                                            image: NetworkImage(wikiData!.imageUrl!),
-                                            fit: BoxFit.cover,
-                                          ),
                                           boxShadow: [
                                             BoxShadow(
                                               color: Colors.black.withValues(alpha: 0.5),
@@ -100,6 +107,13 @@ class CelestialObjectDetailScreen extends ConsumerWidget {
                                               spreadRadius: 2,
                                             ),
                                           ],
+                                        ),
+                                        child: ClipOval(
+                                          child: Image(
+                                            image: imageProvider,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (context, error, stackTrace) => fallback,
+                                          ),
                                         ),
                                       );
                                     }

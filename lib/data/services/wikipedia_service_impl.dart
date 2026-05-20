@@ -14,13 +14,15 @@ class WikipediaServiceImpl implements IWikipediaService {
 
   @override
 
-  Future<({String summary, String? imageUrl})?> getSummary(String queryName) async {
+    Future<({String summary, String? imageUrl, String? imagePath})?> getSummary(String queryName) async {
         final candidates = _buildCandidateTitles(queryName);
     
     // Check cache first
     final cacheDir = await getApplicationCacheDirectory();
     final wikiDir = Directory(p.join(cacheDir.path, 'wikipedia'));
     if (!await wikiDir.exists()) await wikiDir.create(recursive: true);
+        final imageDir = Directory(p.join(wikiDir.path, 'images'));
+        if (!await imageDir.exists()) await imageDir.create(recursive: true);
 
     final safeFilename = queryName.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_');
     final cacheFile = File(p.join(wikiDir.path, '$safeFilename.json'));
@@ -30,10 +32,17 @@ class WikipediaServiceImpl implements IWikipediaService {
             final content = await cacheFile.readAsString();
             final decoded = jsonDecode(content);
             if (decoded['extract'] != null) {
-                                _fetchAndCacheForCandidates(candidates, cacheFile).ignore();
+                final cachedImageUrl = decoded['imageUrl'] as String?;
+                final cachedImagePath = decoded['imagePath'] as String?;
+                String? imagePath;
+                if (cachedImagePath != null && await File(cachedImagePath).exists()) {
+                    imagePath = cachedImagePath;
+                }
+                                _fetchAndCacheForCandidates(candidates, cacheFile, imageDir).ignore();
                 return (
                   summary: decoded['extract'] as String,
-                  imageUrl: decoded['imageUrl'] as String?,
+                  imageUrl: cachedImageUrl,
+                  imagePath: imagePath,
                 );
             }
         } catch (_) {
@@ -42,7 +51,7 @@ class WikipediaServiceImpl implements IWikipediaService {
     }
 
     // No cache or cache invalid, wait for network
-        return await _fetchAndCacheForCandidates(candidates, cacheFile);
+          return await _fetchAndCacheForCandidates(candidates, cacheFile, imageDir);
   }
 
     List<String> _buildCandidateTitles(String queryName) {
@@ -65,12 +74,13 @@ class WikipediaServiceImpl implements IWikipediaService {
         return candidates;
     }
 
-    Future<({String summary, String? imageUrl})?> _fetchAndCacheForCandidates(
+    Future<({String summary, String? imageUrl, String? imagePath})?> _fetchAndCacheForCandidates(
         List<String> titles,
         File cacheFile,
+        Directory imageDir,
     ) async {
         for (final title in titles) {
-            final result = await _fetchAndCache(title, cacheFile);
+            final result = await _fetchAndCache(title, cacheFile, imageDir);
             if (result != null) {
                 return result;
             }
@@ -78,7 +88,11 @@ class WikipediaServiceImpl implements IWikipediaService {
         return null;
     }
 
-    Future<({String summary, String? imageUrl})?> _fetchAndCache(String title, File cacheFile) async {
+    Future<({String summary, String? imageUrl, String? imagePath})?> _fetchAndCache(
+        String title,
+        File cacheFile,
+        Directory imageDir,
+    ) async {
     try {
                 final normalizedTitle = Uri.encodeComponent(title);
                 final uri = Uri.parse('https://en.wikipedia.org/api/rest_v1/page/summary/$normalizedTitle');
@@ -103,16 +117,55 @@ class WikipediaServiceImpl implements IWikipediaService {
             
             // Avoid returning disambiguation page text
             if (extract != null && type != 'disambiguation') {
+                String? imagePath;
+                if (imageUrl != null) {
+                    final baseName = p.basenameWithoutExtension(cacheFile.path);
+                    imagePath = await _downloadAndCacheImage(imageUrl, imageDir, baseName);
+                }
                 await cacheFile.writeAsString(jsonEncode({
                     'extract': extract,
                     'imageUrl': imageUrl,
+                    'imagePath': imagePath,
                 }));
-                return (summary: extract, imageUrl: imageUrl);
+                return (summary: extract, imageUrl: imageUrl, imagePath: imagePath);
             }
         }
     } catch (_) {
         // Network error, return null
     }
     return null;
+  }
+
+  Future<String?> _downloadAndCacheImage(
+      String imageUrl,
+      Directory imageDir,
+      String baseName,
+  ) async {
+    try {
+        final uri = Uri.parse(imageUrl);
+        final ext = _safeImageExtension(uri.path);
+        final imageFile = File(p.join(imageDir.path, '$baseName$ext'));
+        if (await imageFile.exists()) {
+            return imageFile.path;
+        }
+
+        final response = await _httpClient.get(uri).timeout(const Duration(seconds: 8));
+        if (response.statusCode >= 200 && response.statusCode < 300) {
+            await imageFile.writeAsBytes(response.bodyBytes);
+            return imageFile.path;
+        }
+    } catch (_) {
+        // Image download error, ignore
+    }
+    return null;
+  }
+
+  String _safeImageExtension(String path) {
+    final ext = p.extension(path).toLowerCase();
+    const allowed = {'.jpg', '.jpeg', '.png', '.webp'};
+    if (allowed.contains(ext)) {
+        return ext;
+    }
+    return '.jpg';
   }
 }
