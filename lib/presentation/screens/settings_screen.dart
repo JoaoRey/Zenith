@@ -22,7 +22,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _constellationLabels = true;
   bool _nightMode = true;
   bool _automaticLocation = true;
-  double _brightnessThreshold = 6.5;
   bool _northernHemisphere = true;
 
   Future<void> _signOut() async {
@@ -339,38 +338,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       onChanged: (value) => setState(() => _constellationLabels = value),
                     ),
                     const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text('Star Brightness Threshold', style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontWeight: FontWeight.w600)),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Slider(
-                            value: _brightnessThreshold,
-                            min: 0,
-                            max: 10,
-                            divisions: 20,
-                            onChanged: (value) => setState(() => _brightnessThreshold = value),
-                          ),
-                        ),
-                        Text(_brightnessThreshold.toStringAsFixed(1), style: const TextStyle(color: Color(0xFF78DFFF), fontWeight: FontWeight.w600)),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text('Hemisphere', style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontWeight: FontWeight.w600)),
-                    ),
-                    const SizedBox(height: 10),
-                    SegmentedButton<bool>(
-                      segments: const [
-                        ButtonSegment(value: true, label: Text('Northern')),
-                        ButtonSegment(value: false, label: Text('Southern')),
-                      ],
-                      selected: {_northernHemisphere},
-                      onSelectionChanged: (selection) => setState(() => _northernHemisphere = selection.first),
+                    Text(
+                      'Dimmer stars appear automatically as you zoom in on the sky view.',
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.45), fontSize: 13, height: 1.4),
                     ),
                   ],
                 ),

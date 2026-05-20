@@ -56,6 +56,10 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
       : DeviceOrientation(yaw: _manualYaw, pitch: _manualPitch, roll: 0.0, accuracy: SensorAccuracy.high);
       
     final dynamicFov = 60.0 / _zoomScale;
+    
+    // Dynamically reveal fainter stars as the user zooms in.
+    // At 1x zoom: mag 6.0 (naked eye). At 20x zoom: ~21 (full catalog).
+    final dynamicMagnitudeLimit = (6.0 + 3.5 * (math.log(_zoomScale) / math.ln2)).clamp(1.0, 21.0);
 
     return Scaffold(
       body: Container(
@@ -122,8 +126,9 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                                     userLat: skyState.userLat,
                                     userLon: skyState.userLon,
                                     ntpTimeOffset: skyState.ntpTimeOffset,
-                                    magnitudeLimit: skyState.magnitudeLimit,
+                                    magnitudeLimit: dynamicMagnitudeLimit,
                                     dynamicFov: dynamicFov,
+                                    zoomScale: _zoomScale,
                                 ),
                             ),
                           ),
@@ -696,6 +701,7 @@ class _InteractiveSkyPainter extends CustomPainter {
         required this.ntpTimeOffset,
         required this.magnitudeLimit,
         required this.dynamicFov,
+        required this.zoomScale,
     });
 
     final List<CelestialObject> objects;
@@ -706,6 +712,7 @@ class _InteractiveSkyPainter extends CustomPainter {
     final Duration ntpTimeOffset;
     final double magnitudeLimit;
     final double dynamicFov;
+    final double zoomScale;
 
     @override
     void paint(Canvas canvas, Size size) {
@@ -719,9 +726,19 @@ class _InteractiveSkyPainter extends CustomPainter {
           ..strokeWidth = 1.5;
 
         // Draw each celestial object as an interactive marker
+        // Objects are sorted by magnitude (brightest first). Stars beyond the
+        // magnitude limit are skipped, but we must continue iterating to render
+        // planets (which may have higher magnitudes, e.g. Neptune at ~8).
+        bool pastStarLimit = false;
         for (final obj in objects) {
-            if (obj.type == ObjectType.star && obj.magnitude > magnitudeLimit) {
-                continue; 
+            if (obj.type == ObjectType.star) {
+                if (obj.magnitude > magnitudeLimit) {
+                    pastStarLimit = true;
+                    continue;
+                }
+            } else if (pastStarLimit) {
+                // We've passed all visible stars. Only non-star objects remain
+                // worth checking. (planets/satellites never get filtered out)
             }
     
             final screenPos = _calculateScreenPosition(obj, size, userLat, userLon, trueNtpTime);
@@ -736,13 +753,20 @@ class _InteractiveSkyPainter extends CustomPainter {
 
             final isSelected = selectedObject?.id == obj.id;
             final isSun = obj.name.toLowerCase() == 'sun';
+
+            // Compute effective magnitude: zooming in makes stars appear brighter,
+            // simulating how a telescope gathers more light.
+            // effectiveMag = actualMag - 5 * log10(zoom)
+            final double effectiveMag = isSun ? obj.magnitude 
+                : obj.magnitude - 5.0 * (math.log(zoomScale) / math.ln10);
+
             double baseRadius;
             if (isSun) {
                 baseRadius = 24.0;
             } else if (obj.type == ObjectType.star) {
-                baseRadius = math.max(0.5, 3.5 - (obj.magnitude * 0.4));
+                baseRadius = math.max(0.5, 3.5 - (effectiveMag * 0.4));
             } else {
-                final brightness = 5.0 - (obj.magnitude * 0.8).clamp(0, 4.5);
+                final brightness = 5.0 - (effectiveMag * 0.8).clamp(0, 4.5);
                 baseRadius = brightness.clamp(2.0, 8.0);
             }
 
@@ -755,7 +779,7 @@ class _InteractiveSkyPainter extends CustomPainter {
             final double glowRadiusMultiplier = 2.0;
             
             if (obj.type == ObjectType.star && !isSun) {
-                final mag = obj.magnitude;
+                final mag = effectiveMag;
                 double opacity = 1.0;
                 if (mag > 2.0) {
                     opacity = (1.0 - ((mag - 2.0) / 4.5)).clamp(0.15, 0.9);
@@ -807,8 +831,8 @@ class _InteractiveSkyPainter extends CustomPainter {
                 }
             }
 
-            // Object Name
-            if (isSelected || obj.magnitude < 2.0 || obj.type == ObjectType.planet) {
+            // Object Name — show for bright stars (using effective magnitude), planets, or selected
+            if (isSelected || effectiveMag < 2.0 || obj.type == ObjectType.planet) {
               final textPainter = TextPainter(
                 text: TextSpan(
                   text: obj.name,
@@ -1127,7 +1151,8 @@ class _InteractiveSkyPainter extends CustomPainter {
         oldDelegate.userLat != userLat ||
         oldDelegate.userLon != userLon ||
         oldDelegate.ntpTimeOffset != ntpTimeOffset ||
-        oldDelegate.magnitudeLimit != magnitudeLimit;
+        oldDelegate.magnitudeLimit != magnitudeLimit ||
+        oldDelegate.zoomScale != zoomScale;
 }
 
 class SkyProjection {

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show FlutterError, debugPrint, kDebugMode;
+import 'package:flutter/foundation.dart' show FlutterError, compute, debugPrint, kDebugMode;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new/return_code.dart';
@@ -54,18 +54,23 @@ class AstronomyRepositoryImpl implements IAstronomyRepository, ITimeRepository {
     Future<List<CelestialObject>> _loadStaticStarsFromAssets() async {
         try {
             final raw = await rootBundle.loadString(_starsAssetPath);
-            final decoded = jsonDecode(raw);
-            if (decoded is! List) {
-                throw const FormatException('assets/stars.json must contain a JSON array');
-            }
-
-            return decoded
-                .cast<Map<String, dynamic>>()
-                .map(CelestialObjectModel.fromJson)
-                .toList(growable: false);
+            // Parse the JSON in a background isolate to avoid blocking the UI
+            return await compute(_parseStarsJson, raw);
         } on FlutterError catch (e) {
             throw Exception('Failed to load stars asset: ${e.message}');
         }
+    }
+
+    /// Top-level function for use with compute() — runs in a background isolate.
+    static List<CelestialObject> _parseStarsJson(String raw) {
+        final decoded = jsonDecode(raw);
+        if (decoded is! List) {
+            throw const FormatException('assets/stars.json must contain a JSON array');
+        }
+        return decoded
+            .cast<Map<String, dynamic>>()
+            .map(CelestialObjectModel.fromJson)
+            .toList(growable: false);
     }
 
     ({double ra, double dec, double r, double delta, double phaseAngle}) _getPlanetRaDec(double jd, int planetIndex) {

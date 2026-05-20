@@ -69,9 +69,6 @@ void main() async {
     if (row[magIndex].isEmpty) continue;
     final mag = double.parse(row[magIndex]);
 
-    // Only keep stars visible to the naked eye (Magnitude < 6.0)
-    if (mag > 6.0) continue;
-
     // Skip the sun
     if (row[idIndex] == '0') continue;
 
