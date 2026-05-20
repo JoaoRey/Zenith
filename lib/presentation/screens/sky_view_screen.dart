@@ -85,35 +85,35 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                       ),
                     ),
                     // --- AR DEBUG HUD ---
-                    Positioned(
-                      top: 100,
-                      left: 16,
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.8),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.redAccent.withValues(alpha: 0.5)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('HARDWARE SENSORS:', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 12)),
-                            Text('Yaw (Compass): ${deviceOrientation?.yaw.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
-                            Text('Pitch (Up/Down): ${deviceOrientation?.pitch.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
-                            Text('Roll (Twist): ${deviceOrientation?.roll.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
-                            const SizedBox(height: 8),
-                            if (_selectedObject != null) ...[
-                              const Text('MATH ENGINE (Selected Object):', style: TextStyle(color: Colors.cyan, fontWeight: FontWeight.bold, fontSize: 12)),
-                              Text('Target Altitude: ${CalculateSkyPositionUseCase().execute(
-                                rightAscension: _selectedObject!.rightAscension, declination: _selectedObject!.declination, latitude: skyState.userLat, longitude: skyState.userLon, utcTime: DateTime.now().toUtc().add(skyState.ntpTimeOffset)).altitude.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
-                              Text('Target Azimuth: ${CalculateSkyPositionUseCase().execute(
-                                rightAscension: _selectedObject!.rightAscension, declination: _selectedObject!.declination, latitude: skyState.userLat, longitude: skyState.userLon, utcTime: DateTime.now().toUtc().add(skyState.ntpTimeOffset)).azimuth.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
-                            ]
-                          ],
-                        ),
-                      ),
-                    ),
+                    // Positioned(
+                    //   top: 100,
+                    //   left: 16,
+                    //   child: Container(
+                    //     padding: const EdgeInsets.all(12),
+                    //     decoration: BoxDecoration(
+                    //       color: Colors.black.withValues(alpha: 0.8),
+                    //       borderRadius: BorderRadius.circular(8),
+                    //       border: Border.all(color: Colors.redAccent.withValues(alpha: 0.5)),
+                    //     ),
+                    //     child: Column(
+                    //       crossAxisAlignment: CrossAxisAlignment.start,
+                    //       children: [
+                    //         const Text('HARDWARE SENSORS:', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 12)),
+                    //         Text('Yaw (Compass): ${deviceOrientation?.yaw.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
+                    //         Text('Pitch (Up/Down): ${deviceOrientation?.pitch.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
+                    //         Text('Roll (Twist): ${deviceOrientation?.roll.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
+                    //         const SizedBox(height: 8),
+                    //         if (_selectedObject != null) ...[
+                    //           const Text('MATH ENGINE (Selected Object):', style: TextStyle(color: Colors.cyan, fontWeight: FontWeight.bold, fontSize: 12)),
+                    //           Text('Target Altitude: ${CalculateSkyPositionUseCase().execute(
+                    //             rightAscension: _selectedObject!.rightAscension, declination: _selectedObject!.declination, latitude: skyState.userLat, longitude: skyState.userLon, utcTime: DateTime.now().toUtc().add(skyState.ntpTimeOffset)).altitude.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
+                    //           Text('Target Azimuth: ${CalculateSkyPositionUseCase().execute(
+                    //             rightAscension: _selectedObject!.rightAscension, declination: _selectedObject!.declination, latitude: skyState.userLat, longitude: skyState.userLon, utcTime: DateTime.now().toUtc().add(skyState.ntpTimeOffset)).azimuth.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
+                    //         ]
+                    //       ],
+                    //     ),
+                    //   ),
+                    // ),
                     // --- END DEBUG HUD ---
                     Positioned(
                       top: 16,
