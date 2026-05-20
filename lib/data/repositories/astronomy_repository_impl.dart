@@ -48,7 +48,14 @@ class AstronomyRepositoryImpl implements IAstronomyRepository, ITimeRepository {
 
     @override
     Future<DateTime> getAccurateNetworkTime() async {
-        return await NTP.now(); 
+        try {
+            return await NTP.now().timeout(const Duration(seconds: 6));
+        } catch (error) {
+            if (kDebugMode) {
+                debugPrint('NTP lookup failed, using device time: $error');
+            }
+            return DateTime.now().toUtc();
+        }
     }
     
     Future<List<CelestialObject>> _loadStaticStarsFromAssets() async {

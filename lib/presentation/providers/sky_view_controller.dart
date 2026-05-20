@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -140,7 +142,15 @@ class SkyViewController extends Notifier<SkyViewState> {
         bool isLocationTimedOut = false;
 
         try {
-            location = await _locationService.getCurrentLocation();
+            location = await _locationService.getCurrentLocation().timeout(
+                const Duration(seconds: 8),
+            );
+        } on TimeoutException {
+            debugPrint('Sky View location lookup timed out.');
+            location = _fallbackLocation;
+            usingFallback = true;
+            statusMessage = 'GPS timed out.';
+            isLocationTimedOut = true;
         } catch (error) {
             final message = error.toString();
             debugPrint('Sky View location lookup failed: $message');
@@ -170,8 +180,11 @@ class SkyViewController extends Notifier<SkyViewState> {
             objects = await _astronomyRepository.getSkyObjects(
                 latitude: location.latitude,
                 longitude: location.longitude,
-            );
+            ).timeout(const Duration(seconds: 12));
             objects.sort((left, right) => left.magnitude.compareTo(right.magnitude));
+        } on TimeoutException {
+            debugPrint('Sky View astronomy lookup timed out.');
+            objects = const <CelestialObject>[];
         } catch (error) {
             debugPrint('Sky View astronomy lookup failed: $error');
             objects = const <CelestialObject>[];
