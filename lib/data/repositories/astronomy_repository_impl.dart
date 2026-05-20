@@ -46,6 +46,14 @@ class AstronomyRepositoryImpl implements IAstronomyRepository, ITimeRepository {
         return <CelestialObject>[...stars, ...planets];
     }
 
+    /// Loads stars from assets and live solar system bodies using device time only.
+    /// Intended for catalog/search use without location or NTP.
+    Future<List<CelestialObject>> getCatalogObjects({DateTime? time}) async {
+        final stars = await _loadStaticStarsFromAssets();
+        final planets = _calculateLivePlanets(time ?? DateTime.now().toUtc());
+        return <CelestialObject>[...stars, ...planets];
+    }
+
     @override
     Future<DateTime> getAccurateNetworkTime() async {
         try {

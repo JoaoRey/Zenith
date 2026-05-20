@@ -1,9 +1,10 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
-import '../../data/demo_celestial_objects.dart';
 import '../../data/repositories/astronomy_repository_impl.dart';
+import '../../domain/entities/celestial_object.dart';
 import '../models/celestial_object_ui.dart';
 import 'apod_viewer_screen.dart';
 import 'celestial_object_detail_screen.dart';
@@ -20,13 +21,19 @@ class _SearchScreenState extends State<SearchScreen> {
   String _query = '';
   String? _apodImagePath;
   bool _loadingApod = true;
+  bool _loadingObjects = true;
+  String? _objectsError;
+  List<CelestialObject> _celestialObjects = const <CelestialObject>[];
+  late final http.Client _httpClient;
   late final AstronomyRepositoryImpl _astronomyRepo;
 
   @override
   void initState() {
     super.initState();
-    _astronomyRepo = AstronomyRepositoryImpl(httpClient: http.Client());
+    _httpClient = http.Client();
+    _astronomyRepo = AstronomyRepositoryImpl(httpClient: _httpClient);
     _loadApodForToday();
+    _loadCelestialObjects();
   }
 
   Future<void> _loadApodForToday() async {
@@ -38,26 +45,68 @@ class _SearchScreenState extends State<SearchScreen> {
           _loadingApod = false;
         });
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         setState(() => _loadingApod = false);
       }
     }
   }
 
+  Future<void> _loadCelestialObjects() async {
+    try {
+      final objects = await _astronomyRepo.getCatalogObjects();
+      objects.sort((left, right) => left.name.toLowerCase().compareTo(right.name.toLowerCase()));
+      if (mounted) {
+        setState(() {
+          _celestialObjects = objects;
+          _loadingObjects = false;
+          _objectsError = null;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _celestialObjects = const <CelestialObject>[];
+          _loadingObjects = false;
+          _objectsError = 'Unable to load catalog.';
+        });
+      }
+    }
+  }
+
   @override
   void dispose() {
+    _httpClient.close();
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final filtered = demoCelestialObjects
-      .where((object) => object.name.toLowerCase().contains(_query.toLowerCase()) || object.categoryLabel.toLowerCase().contains(_query.toLowerCase()))
-        .toList();
+    final query = _query.trim().toLowerCase();
+    final isEmpty = query.isEmpty;
+    final filtered = isEmpty
+        ? const <CelestialObject>[]
+        : () {
+            final results = _celestialObjects.where((object) {
+              final name = object.name.toLowerCase();
+              final category = object.categoryLabel.toLowerCase();
+              final designation = object.designation?.toLowerCase();
+              final constellation = object.constellation?.toLowerCase();
+              return name.contains(query) ||
+                  category.contains(query) ||
+                  (designation?.contains(query) ?? false) ||
+                  (constellation?.contains(query) ?? false);
+            }).toList();
 
-    final isEmpty = _query.trim().isEmpty;
+            results.sort((left, right) =>
+                left.name.toLowerCase().compareTo(right.name.toLowerCase()));
+
+            if (results.length > 200) {
+              return results.sublist(0, 200);
+            }
+            return results;
+          }();
 
     return Scaffold(
       backgroundColor: const Color(0xFF0A0F1A),
@@ -73,17 +122,37 @@ class _SearchScreenState extends State<SearchScreen> {
                 style: TextStyle(color: Colors.white, fontSize: 24, fontStyle: FontStyle.italic),
               ),
               const SizedBox(height: 22),
-              TextField(
-                controller: _controller,
-                onChanged: (value) => setState(() => _query = value),
-                style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  hintText: 'Search the firmament...',
-                  hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.28)),
-                  filled: true,
-                  fillColor: Colors.white,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+              Theme(
+                data: Theme.of(context).copyWith(
+                  textSelectionTheme: const TextSelectionThemeData(
+                    cursorColor: Color(0xFF78DFFF),
+                    selectionColor: Color(0xFF78DFFF),
+                    selectionHandleColor: Color(0xFF78DFFF),
+                  ),
+                ),
+                child: TextField(
+                  controller: _controller,
+                  onChanged: (value) => setState(() => _query = value),
+                  style: const TextStyle(color: Color(0xFF071018), fontWeight: FontWeight.w600),
+                  cursorColor: const Color(0xFF071018),
+                  decoration: InputDecoration(
+                    hintText: 'Search the firmament...',
+                    hintStyle: TextStyle(color: const Color(0xFF071018).withValues(alpha: 0.55)),
+                    filled: true,
+                    fillColor: Colors.white,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                    suffixIcon: _query.isEmpty
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.clear),
+                            color: Colors.black,
+                            onPressed: () {
+                              _controller.clear();
+                              setState(() => _query = '');
+                            },
+                          ),
+                  ),
                 ),
               ),
               const SizedBox(height: 24),
@@ -208,7 +277,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 )
               else ...[
                 const Text(
-                  'THE FIXED SPHERES',
+                  'THE COSMOS',
                   style: TextStyle(color: Color(0xFF6A819B), fontSize: 11, letterSpacing: 1.5),
                 ),
                 const SizedBox(height: 4),
@@ -217,76 +286,101 @@ class _SearchScreenState extends State<SearchScreen> {
                   style: TextStyle(color: Colors.white, fontSize: 18, fontFamily: 'serif'),
                 ),
                 const SizedBox(height: 16),
-                Expanded(
-                  child: ListView.separated(
-                    itemCount: filtered.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (context, index) {
-                      final object = filtered[index];
-                      return GestureDetector(
-                        onTap: () => Navigator.of(context).push(
-                          PageRouteBuilder(
-                            transitionDuration: const Duration(milliseconds: 280),
-                            pageBuilder: (_, animation, secondaryAnimation) => CelestialObjectDetailScreen(object: object),
-                            transitionsBuilder: (_, animation, secondaryAnimation, child) {
-                              return FadeTransition(
-                                opacity: animation,
-                                child: SlideTransition(
-                                  position: animation.drive(
-                                    Tween(begin: const Offset(0, 0.06), end: Offset.zero)
-                                        .chain(CurveTween(curve: Curves.easeOutCubic)),
+                if (_loadingObjects)
+                  Expanded(
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white.withValues(alpha: 0.3)),
+                      ),
+                    ),
+                  )
+                else if (_objectsError != null)
+                  Expanded(
+                    child: Center(
+                      child: Text(
+                        _objectsError!,
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.5)),
+                      ),
+                    ),
+                  )
+                else if (filtered.isEmpty)
+                  Expanded(
+                    child: Center(
+                      child: Text(
+                        'No results found',
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.5)),
+                      ),
+                    ),
+                  )
+                else
+                  Expanded(
+                    child: ListView.separated(
+                      itemCount: filtered.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final object = filtered[index];
+                        return GestureDetector(
+                          onTap: () => Navigator.of(context).push(
+                            PageRouteBuilder(
+                              transitionDuration: const Duration(milliseconds: 280),
+                              pageBuilder: (_, animation, secondaryAnimation) => CelestialObjectDetailScreen(object: object),
+                              transitionsBuilder: (_, animation, secondaryAnimation, child) {
+                                return FadeTransition(
+                                  opacity: animation,
+                                  child: SlideTransition(
+                                    position: animation.drive(
+                                      Tween(begin: const Offset(0, 0.06), end: Offset.zero)
+                                          .chain(CurveTween(curve: Curves.easeOutCubic)),
+                                    ),
+                                    child: child,
                                   ),
-                                  child: child,
-                                ),
-                              );
-                            },
+                                );
+                              },
+                            ),
                           ),
-                        ),
-                        child: Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.04),
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 48,
-                                height: 48,
-                                decoration: BoxDecoration(
-                                  color: object.accentColor.withValues(alpha: 0.16),
-                                  borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.04),
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 48,
+                                  height: 48,
+                                  decoration: BoxDecoration(
+                                    color: object.accentColor.withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: Icon(object.icon, color: object.accentColor),
                                 ),
-                                child: Icon(object.icon, color: object.accentColor),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(object.name, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
-                                    const SizedBox(height: 4),
-                                    Text(object.shortDescription, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 13)),
-                                  ],
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        object.name,
+                                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        object.categoryLabel.toUpperCase(),
+                                        style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 11, letterSpacing: 1.2),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 10),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text(object.categoryLabel, style: const TextStyle(color: Color(0xFF7EA9C7), fontSize: 12, letterSpacing: 1.2)),
-                                  const SizedBox(height: 4),
-                                  Text(object.magnitude.toStringAsFixed(2), style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
-                                ],
-                              ),
-                            ],
+                                Icon(Icons.chevron_right, color: Colors.white.withValues(alpha: 0.4)),
+                              ],
+                            ),
                           ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
-                ),
               ],
             ],
           ),
