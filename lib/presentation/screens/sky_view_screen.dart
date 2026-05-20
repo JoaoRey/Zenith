@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' hide DeviceOrientation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/entities/celestial_object.dart';
@@ -20,11 +21,23 @@ class SkyViewScreen extends ConsumerStatefulWidget {
 
 class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
   CelestialObject? _selectedObject;
+  
+  bool _isArMode = true;
+  double _manualYaw = 0.0;
+  double _manualPitch = 0.0;
+  double _baseZoom = 1.0;
+  double _zoomScale = 1.0;
 
   @override
   Widget build(BuildContext context) {
     final skyState = ref.watch(skyViewControllerProvider);
     final deviceOrientation = skyState.deviceOrientation;
+    
+    final effectiveOrientation = _isArMode 
+      ? (deviceOrientation ?? DeviceOrientation(yaw: 0, pitch: 0, roll: 0, accuracy: SensorAccuracy.high))
+      : DeviceOrientation(yaw: _manualYaw, pitch: _manualPitch, roll: 0.0, accuracy: SensorAccuracy.high);
+      
+    final dynamicFov = 60.0 / _zoomScale;
 
     return Scaffold(
       body: Container(
@@ -52,32 +65,51 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                         builder: (context, constraints) {
                           final paintSize = Size(constraints.maxWidth, constraints.maxHeight);
                           return GestureDetector(
-                            onPanUpdate: (details) {
+                            onScaleStart: (details) {
+                              if (_isArMode) {
+                                HapticFeedback.mediumImpact();
+                                setState(() {
+                                  _isArMode = false;
+                                  _manualYaw = deviceOrientation?.yaw ?? 0.0;
+                                  _manualPitch = deviceOrientation?.pitch ?? 0.0;
+                                });
+                              }
+                              _baseZoom = _zoomScale;
+                            },
+                            onScaleUpdate: (details) {
                               setState(() {
-                                // Deselect object when panning
                                 if (_selectedObject != null) {
                                   _selectedObject = null;
                                 }
+                                
+                                _manualYaw -= details.focalPointDelta.dx * 0.2 / _zoomScale;
+                                _manualYaw %= 360.0;
+                                
+                                _manualPitch += details.focalPointDelta.dy * 0.2 / _zoomScale;
+                                _manualPitch = _manualPitch.clamp(-89.9, 89.9);
+                                
+                                _zoomScale = (_baseZoom * details.scale).clamp(0.5, 5.0);
                               });
                             },
-                            onTapUp: (details) {
-                              _handleSkyTap(
-                                context,
-                                skyState.skyObjects,
-                                details.localPosition,
-                                paintSize,
-                                deviceOrientation,
-                              );
-                            },
+                            onTapUp: (details) => _handleSkyTap(
+                              context,
+                              skyState.skyObjects,
+                              details.localPosition,
+                              paintSize,
+                              effectiveOrientation,
+                              dynamicFov,
+                            ),
                             child: CustomPaint(
+                                size: paintSize,
                                 painter: _InteractiveSkyPainter(
                                     objects: skyState.skyObjects,
                                     selectedObject: _selectedObject,
-                                    deviceOrientation: deviceOrientation,
+                                    deviceOrientation: effectiveOrientation,
                                     userLat: skyState.userLat,
                                     userLon: skyState.userLon,
                                     ntpTimeOffset: skyState.ntpTimeOffset,
                                     magnitudeLimit: skyState.magnitudeLimit,
+                                    dynamicFov: dynamicFov,
                                 ),
                             ),
                           );
@@ -117,8 +149,53 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                     // --- END DEBUG HUD ---
                     Positioned(
                       top: 16,
-                      right: 20,
-                      child: _CompassBadge(yaw: deviceOrientation?.yaw ?? 0.0),
+                      right: 16,
+                      child: GestureDetector(
+                        onTap: () {
+                          if (!_isArMode) HapticFeedback.lightImpact();
+                          setState(() {
+                            _isArMode = true;
+                            _zoomScale = 1.0;
+                          });
+                        },
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (!_isArMode)
+                              Container(
+                                margin: const EdgeInsets.only(right: 12),
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: Colors.redAccent.withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(color: Colors.redAccent.withValues(alpha: 0.4)),
+                                  boxShadow: [
+                                    BoxShadow(color: Colors.redAccent.withValues(alpha: 0.1), blurRadius: 8),
+                                  ],
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.my_location, color: Colors.redAccent, size: 14),
+                                    const SizedBox(width: 6),
+                                    const Text(
+                                      'RE-CENTER',
+                                      style: TextStyle(
+                                        color: Colors.redAccent,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: 1.2,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            _CompassBadge(
+                              yaw: effectiveOrientation.yaw,
+                              isArMode: _isArMode,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                     Padding(
                       padding: const EdgeInsets.all(20),
@@ -356,7 +433,8 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
         List<CelestialObject> objects,
         Offset tapPosition,
         Size paintSize,
-        DeviceOrientation? deviceOrientation,
+        DeviceOrientation deviceOrientation,
+        double fov,
     ) {
         final skyState = ref.read(skyViewControllerProvider);
         final trueNtpTime = DateTime.now().toUtc().add(skyState.ntpTimeOffset);
@@ -366,8 +444,6 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
         double closestDistance = double.infinity;
 
         for (final obj in objects) {
-            if (deviceOrientation == null) continue;
-
             final localPos = useCase.execute(
                 rightAscension: obj.rightAscension,
                 declination: obj.declination,
@@ -381,6 +457,7 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                 localPos.altitude,
                 deviceOrientation,
                 paintSize,
+                fov,
             );
 
             if (screenPos == null) continue;
@@ -430,8 +507,9 @@ PageRouteBuilder<void> _route(Widget child) {
 }
 
 class _CompassBadge extends StatelessWidget {
-  const _CompassBadge({required this.yaw});
+  const _CompassBadge({required this.yaw, required this.isArMode});
   final double yaw;
+  final bool isArMode;
 
   String _getDirection() {
     double normalizedYaw = yaw % 360;
@@ -456,10 +534,10 @@ class _CompassBadge extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
         color: Colors.white.withValues(alpha: 0.05),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+        border: Border.all(color: isArMode ? Colors.white.withValues(alpha: 0.12) : Colors.redAccent.withValues(alpha: 0.3)),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF90D6FF).withValues(alpha: 0.15),
+            color: isArMode ? const Color(0xFF90D6FF).withValues(alpha: 0.15) : Colors.redAccent.withValues(alpha: 0.15),
             blurRadius: 12,
             spreadRadius: 1,
           ),
@@ -468,11 +546,11 @@ class _CompassBadge extends StatelessWidget {
       child: Center(
         child: Text(
           _getDirection(),
-          style: const TextStyle(
-            color: Color(0xFF90D6FF),
-            fontWeight: FontWeight.w700,
-            letterSpacing: 2,
-            fontSize: 20,
+          style: TextStyle(
+            color: isArMode ? const Color(0xFF7BD7FF) : Colors.redAccent,
+            fontWeight: FontWeight.w800,
+            fontSize: 18,
+            letterSpacing: 2.0,
           ),
         ),
       ),
@@ -570,6 +648,7 @@ class _InteractiveSkyPainter extends CustomPainter {
         required this.userLon,
         required this.ntpTimeOffset,
         required this.magnitudeLimit,
+        required this.dynamicFov,
     });
 
     final List<CelestialObject> objects;
@@ -579,6 +658,7 @@ class _InteractiveSkyPainter extends CustomPainter {
     final double userLon;
     final Duration ntpTimeOffset;
     final double magnitudeLimit;
+    final double dynamicFov;
 
     @override
     void paint(Canvas canvas, Size size) {
@@ -810,7 +890,7 @@ class _InteractiveSkyPainter extends CustomPainter {
                 bool isOffScreen = cosC <= 0.0;
                 
                 if (!isOffScreen) {
-                    const double fov = 60.0;
+                    final double fov = dynamicFov;
                     final double focalLength = (size.width / 2) / math.tan((fov / 2) * math.pi / 180.0);
                     final double pX = (size.width / 2) + (x / cosC) * focalLength;
                     final double pY = (size.height / 2) - (y / cosC) * focalLength;
@@ -977,7 +1057,7 @@ class _InteractiveSkyPainter extends CustomPainter {
         Size screenSize,
     ) {
         if (deviceOrientation == null) return null;
-        return SkyProjection.project(azimuth, altitude, deviceOrientation!, screenSize);
+        return SkyProjection.project(azimuth, altitude, deviceOrientation!, screenSize, dynamicFov);
     }
 
     Color _getColorForObject(CelestialObject obj) {
@@ -1010,6 +1090,7 @@ class SkyProjection {
         double altitude,
         DeviceOrientation orientation,
         Size screenSize,
+        double fov,
     ) {
         final double camAlt = orientation.pitch * math.pi / 180.0;
         final double camAz = orientation.yaw * math.pi / 180.0;
@@ -1028,7 +1109,6 @@ class SkyProjection {
         final double y = (math.cos(camAlt) * math.sin(objAlt) - 
                           math.sin(camAlt) * math.cos(objAlt) * math.cos(deltaAz)) / cosC;
 
-        const double fov = 60.0; 
         final double focalLength = (screenSize.width / 2) / math.tan((fov / 2) * math.pi / 180.0);
 
         final double screenX = (screenSize.width / 2) + (x * focalLength);
