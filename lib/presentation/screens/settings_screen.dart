@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/entities/app_user.dart';
+import '../../domain/entities/celestial_object.dart';
+import '../models/celestial_object_ui.dart';
 import '../providers/auth_provider.dart';
+import '../providers/favorites_provider.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
+import 'sky_view_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -41,9 +45,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  void _openFavoriteInSkyView(CelestialObject object) {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => SkyViewScreen(initialSelection: object)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
+    final favoritesState = ref.watch(favoritesControllerProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFF0A0F1A),
@@ -247,6 +258,52 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const SizedBox(height: 18),
               ],
+
+              _SectionCard(
+                title: 'Favorites',
+                child: favoritesState.when(
+                  data: (favorites) {
+                    if (favorites.isEmpty) {
+                      return Text(
+                        'No favorites yet. Add stars or planets from any detail screen.',
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.6), height: 1.5),
+                      );
+                    }
+
+                    return ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: favorites.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemBuilder: (context, index) {
+                        final object = favorites[index];
+                        return _FavoriteTile(
+                          object: object,
+                          onTap: () => _openFavoriteInSkyView(object),
+                        );
+                      },
+                    );
+                  },
+                  loading: () => const SizedBox(
+                    height: 54,
+                    child: Center(
+                      child: SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Color(0xFF78DFFF),
+                        ),
+                      ),
+                    ),
+                  ),
+                  error: (_, __) => Text(
+                    'Unable to load favorites right now.',
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
 
               _SectionCard(
                 title: 'Instrument alignment',
@@ -487,6 +544,62 @@ class _FeatureBlock extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _FavoriteTile extends StatelessWidget {
+  const _FavoriteTile({required this.object, required this.onTap});
+
+  final CelestialObject object;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.04),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: object.accentColor.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(object.icon, color: object.accentColor),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    object.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    object.categoryLabel,
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.arrow_forward_ios, size: 14, color: Colors.white.withValues(alpha: 0.4)),
+          ],
+        ),
+      ),
     );
   }
 }

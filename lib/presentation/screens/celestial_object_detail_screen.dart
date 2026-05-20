@@ -1,15 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/entities/celestial_object.dart';
 import '../models/celestial_object_ui.dart';
+import '../providers/favorites_provider.dart';
 
-class CelestialObjectDetailScreen extends StatelessWidget {
+class CelestialObjectDetailScreen extends ConsumerWidget {
   const CelestialObjectDetailScreen({super.key, required this.object});
 
   final CelestialObject object;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final favoritesState = ref.watch(favoritesControllerProvider);
+    final isFavorite = favoritesState.value?.any((item) => item.id == object.id) ?? false;
+    final isBusy = favoritesState.isLoading;
+
     return Scaffold(
       backgroundColor: const Color(0xFF090D18),
       body: SafeArea(
@@ -158,15 +164,28 @@ class CelestialObjectDetailScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 18),
                         ElevatedButton.icon(
-                          onPressed: () {},
+                          onPressed: isBusy
+                              ? null
+                              : () async {
+                                  try {
+                                    await ref
+                                        .read(favoritesControllerProvider.notifier)
+                                        .toggleFavorite(object);
+                                  } catch (_) {
+                                    if (!context.mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('Unable to update favorites right now.')),
+                                    );
+                                  }
+                                },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: object.accentColor,
                             foregroundColor: const Color(0xFF071018),
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                           ),
-                          icon: const Icon(Icons.favorite_border),
-                          label: const Text('Add to favorites'),
+                          icon: Icon(isFavorite ? Icons.favorite : Icons.favorite_border),
+                          label: Text(isFavorite ? 'Remove from favorites' : 'Add to favorites'),
                         ),
                       ],
                     ),
