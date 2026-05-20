@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/entities/celestial_object.dart';
 import '../models/celestial_object_ui.dart';
 import '../providers/favorites_provider.dart';
+import '../providers/wikipedia_provider.dart';
 
 class CelestialObjectDetailScreen extends ConsumerWidget {
   const CelestialObjectDetailScreen({super.key, required this.object});
@@ -149,8 +150,8 @@ class CelestialObjectDetailScreen extends ConsumerWidget {
                         const SizedBox(height: 10),
                         _InfoRow(
                           title: 'DISTANCE',
-                          value: object.distanceLy != null ? '${object.distanceLy} ly' : 'Unknown',
-                          subtitle: 'LIGHTYEARS',
+                          value: object.formattedDistance,
+                          subtitle: object.distanceUnitLabel,
                           accentColor: object.accentColor,
                           icon: Icons.straighten,
                         ),
@@ -163,9 +164,50 @@ class CelestialObjectDetailScreen extends ConsumerWidget {
                           icon: Icons.waves,
                         ),
                         const SizedBox(height: 18),
-                        Text(
-                          object.shortDescription,
-                          style: TextStyle(color: Colors.white.withValues(alpha: 0.62), height: 1.5, fontSize: 15),
+                        Consumer(
+                          builder: (context, ref, child) {
+                            final wikiAsync = ref.watch(wikipediaSummaryProvider(object.name));
+                            
+                            return AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 300),
+                              child: wikiAsync.when(
+                                data: (summary) {
+                                  return Text(
+                                    summary ?? object.shortDescription,
+                                    key: ValueKey(summary ?? object.shortDescription),
+                                    style: TextStyle(color: Colors.white.withValues(alpha: 0.62), height: 1.5, fontSize: 15),
+                                  );
+                                },
+                                loading: () => Column(
+                                  key: const ValueKey('loading'),
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      object.shortDescription,
+                                      style: TextStyle(color: Colors.white.withValues(alpha: 0.62), height: 1.5, fontSize: 15),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    const Row(
+                                      children: [
+                                        SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white38),
+                                        ),
+                                        SizedBox(width: 10),
+                                        Text('Fetching Wikipedia details...', style: TextStyle(color: Colors.white38, fontSize: 12)),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                                error: (error, stack) => Text(
+                                  object.shortDescription,
+                                  key: const ValueKey('error'),
+                                  style: TextStyle(color: Colors.white.withValues(alpha: 0.62), height: 1.5, fontSize: 15),
+                                ),
+                              ),
+                            );
+                          },
                         ),
                         const SizedBox(height: 18),
                         ElevatedButton.icon(

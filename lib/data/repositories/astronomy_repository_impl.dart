@@ -146,11 +146,31 @@ class AstronomyRepositoryImpl implements IAstronomyRepository, ITimeRepository {
             rightAscension: toDeg(moonEq.ra),
             declination: toDeg(moonEq.dec),
             magnitude: -12.6, 
+            distanceLy: moonPos.delta / 9460730472580.0, // Convert km to Light Years
+            spectralType: 'Rocky Satellite',
+            colorIndex: 0.8,
         ));
 
         // --- PLANETS ---
         // Astronomia provides the VSOP87 datasets for all planets.
         // We calculate their heliocentric position, convert to Geocentric Equatorial, and get dynamic magnitudes.
+        
+        String getPlanetType(int planetIndex) {
+            switch (planetIndex) {
+                case planet.planetMercury:
+                case planet.planetVenus:
+                case planet.planetMars:
+                    return 'Terrestrial Planet';
+                case planet.planetJupiter:
+                case planet.planetSaturn:
+                    return 'Gas Giant';
+                case planet.planetUranus:
+                case planet.planetNeptune:
+                    return 'Ice Giant';
+                default:
+                    return 'Planet';
+            }
+        }
         void addPlanet(String id, String name, int planetIndex) {
             final data = _getPlanetRaDec(jd, planetIndex);
             
@@ -187,6 +207,8 @@ class AstronomyRepositoryImpl implements IAstronomyRepository, ITimeRepository {
                 rightAscension: toDeg(data.ra),
                 declination: toDeg(data.dec),
                 magnitude: mag,
+                distanceLy: data.delta * 0.0000158125, // Convert AU to Light Years
+                spectralType: getPlanetType(planetIndex),
             ));
         }
         

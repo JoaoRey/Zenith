@@ -62,4 +62,23 @@ extension CelestialObjectUi on CelestialObject {
     }
     return 'A celestial object located at RA: ${rightAscension.toStringAsFixed(2)}, Dec: ${declination.toStringAsFixed(2)}';
   }
+
+  String get formattedDistance {
+    if (distanceLy == null) return 'Unknown';
+    if (type == ObjectType.planet || id == 'sun') {
+        final au = distanceLy! / 0.0000158125;
+        return '${au.toStringAsFixed(2)} AU';
+    } else if (id == 'moon') {
+        final km = distanceLy! * 9460730472580.0;
+        return '${km.toStringAsFixed(0)} km';
+    } else {
+        return '${distanceLy!.toStringAsFixed(2)} ly';
+    }
+  }
+
+  String get distanceUnitLabel {
+    if (type == ObjectType.planet || id == 'sun') return 'ASTRO. UNITS';
+    if (id == 'moon') return 'KILOMETERS';
+    return 'LIGHTYEARS';
+  }
 }

@@ -22,7 +22,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _constellationLabels = true;
   bool _nightMode = true;
   bool _automaticLocation = true;
-  bool _northernHemisphere = true;
 
   Future<void> _signOut() async {
     final confirmed = await showDialog<bool>(
