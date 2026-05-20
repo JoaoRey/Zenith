@@ -52,14 +52,14 @@ extension CelestialObjectUi on CelestialObject {
 
   String get shortDescription {
     if (type == ObjectType.star && spectralType != null && distanceLy != null) {
-      return '$name is a class $spectralType star located $distanceLy lightyears away in the constellation of $constellation.';
+      return '$name is a class $spectralType star located $distanceLy lightyears away in the constellation of $constellation';
     } else if (type == ObjectType.planet) {
-      return '$name is a planetary body in our solar system.';
+      return '$name is a planetary body in our solar system';
     } else if (type == ObjectType.satellite) {
-      return '$name is an orbiting satellite.';
+      return '$name is an orbiting satellite';
     } else if (type == ObjectType.constellation) {
-      return '$name is a prominent constellation in the sky.';
+      return '$name is a prominent constellation in the sky';
     }
-    return 'A celestial object located at RA: ${rightAscension.toStringAsFixed(2)}, Dec: ${declination.toStringAsFixed(2)}.';
+    return 'A celestial object located at RA: ${rightAscension.toStringAsFixed(2)}, Dec: ${declination.toStringAsFixed(2)}';
   }
 }
