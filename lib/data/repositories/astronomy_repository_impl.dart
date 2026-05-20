@@ -123,7 +123,11 @@ class AstronomyRepositoryImpl implements IAstronomyRepository, ITimeRepository {
             type: ObjectType.star,
             rightAscension: toDeg(sunEq.ra), 
             declination: toDeg(sunEq.dec),   
+            distanceLy: 0.0000158,
             magnitude: -26.74, 
+            spectralType: 'G2V',
+            colorIndex: 0.656,
+            designation: 'Sol',
         ));
 
         // --- MOON ---

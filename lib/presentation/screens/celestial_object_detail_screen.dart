@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../domain/entities/celestial_object.dart';
@@ -31,7 +33,7 @@ class CelestialObjectDetailScreen extends StatelessWidget {
                           ),
                           child: Stack(
                             children: [
-                              Positioned.fill(child: CustomPaint(painter: _DetailSkyPainter(object.accentColor))),
+
                               Padding(
                                 padding: const EdgeInsets.all(18),
                                 child: Row(
@@ -62,12 +64,12 @@ class CelestialObjectDetailScreen extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Center(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 70),
-                        child: _ConstellationSketch(accentColor: object.accentColor),
+                      Center(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 70),
+                          child: _AstrophysicalVisualizer(object: object),
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -197,96 +199,107 @@ class CelestialObjectDetailScreen extends StatelessWidget {
   }
 }
 
-class _DetailSkyPainter extends CustomPainter {
-  _DetailSkyPainter(this.accentColor);
 
-  final Color accentColor;
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final dimPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.16)
-      ..strokeWidth = 1;
-    final starPaint = Paint()..color = Colors.white;
-    final accentPaint = Paint()..color = accentColor;
+class _AstrophysicalVisualizer extends StatelessWidget {
+  const _AstrophysicalVisualizer({required this.object});
 
-    final points = <Offset>[
-      Offset(size.width * 0.46, size.height * 0.22),
-      Offset(size.width * 0.54, size.height * 0.32),
-      Offset(size.width * 0.41, size.height * 0.36),
-      Offset(size.width * 0.49, size.height * 0.40),
-      Offset(size.width * 0.56, size.height * 0.47),
-    ];
-
-    canvas.drawLine(points[0], points[1], dimPaint);
-    canvas.drawLine(points[0], points[2], dimPaint);
-    canvas.drawLine(points[2], points[3], dimPaint);
-    canvas.drawLine(points[1], points[4], dimPaint);
-
-    for (var index = 0; index < points.length; index++) {
-      final point = points[index];
-      canvas.drawCircle(point, index == 4 ? 2.2 : 1.5, index == 4 ? accentPaint : starPaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _ConstellationSketch extends StatelessWidget {
-  const _ConstellationSketch({required this.accentColor});
-
-  final Color accentColor;
+  final CelestialObject object;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: 140,
       height: 140,
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         shape: BoxShape.circle,
         color: Colors.transparent,
-        boxShadow: [BoxShadow(color: accentColor.withValues(alpha: 0.08), blurRadius: 28)],
       ),
-      child: CustomPaint(painter: _ConstellationMarkerPainter(accentColor)),
+      child: CustomPaint(painter: _AstrophysicalOrbPainter(object)),
     );
   }
 }
 
-class _ConstellationMarkerPainter extends CustomPainter {
-  _ConstellationMarkerPainter(this.accentColor);
+class _AstrophysicalOrbPainter extends CustomPainter {
+  _AstrophysicalOrbPainter(this.object);
 
-  final Color accentColor;
+  final CelestialObject object;
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final lines = Paint()
-      ..color = accentColor.withValues(alpha: 0.28)
-      ..strokeWidth = 1.2;
-    final stars = Paint()..color = Colors.white;
-    final accent = Paint()..color = accentColor;
-
-    final points = <Offset>[
-      Offset(size.width * 0.38, size.height * 0.28),
-      Offset(size.width * 0.55, size.height * 0.40),
-      Offset(size.width * 0.47, size.height * 0.53),
-      Offset(size.width * 0.66, size.height * 0.58),
-      Offset(size.width * 0.58, size.height * 0.72),
-    ];
-
-    canvas.drawLine(points[0], points[1], lines);
-    canvas.drawLine(points[1], points[2], lines);
-    canvas.drawLine(points[2], points[3], lines);
-    canvas.drawLine(points[3], points[4], lines);
-
-    for (var index = 0; index < points.length; index++) {
-      final point = points[index];
-      canvas.drawCircle(point, index == 4 ? 2.6 : 1.7, index == 4 ? accent : stars);
+  Color _getAstrophysicalColor() {
+    if (object.categoryLabel != 'Star') {
+      return object.accentColor;
+    }
+    
+    final ci = object.colorIndex ?? 0.0;
+    if (ci < 0.0) {
+      return const Color(0xFF80C0FF); // Stronger Light Blue
+    } else if (ci < 0.3) {
+      return Colors.white; // Pure White
+    } else if (ci < 0.9) {
+      return const Color(0xFFFFD54F); // Warm Golden Yellow
+    } else if (ci < 1.4) {
+      return const Color(0xFFFF8A65); // Deep Orange
+    } else {
+      return const Color(0xFFE57373); // Red
     }
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final baseColor = _getAstrophysicalColor();
+    final isStar = object.categoryLabel == 'Star';
+    
+    final mag = object.magnitude;
+    double brightnessScale = (8.0 - mag).clamp(1.0, 10.0) / 4.0;
+    
+    final baseRadius = isStar ? 8.0 * brightnessScale : 18.0;
+
+    if (isStar) {
+      // Layer 1: Outer faint glow
+      final glow1 = Paint()
+        ..color = baseColor.withValues(alpha: 0.1)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 24.0);
+      canvas.drawCircle(center, baseRadius * 4.0, glow1);
+
+      // Layer 2: Inner corona
+      final glow2 = Paint()
+        ..color = baseColor.withValues(alpha: 0.3)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12.0);
+      canvas.drawCircle(center, baseRadius * 2.5, glow2);
+
+      // Layer 3: Main body
+      final body = Paint()
+        ..color = baseColor.withValues(alpha: 0.8)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.0);
+      canvas.drawCircle(center, baseRadius, body);
+
+      // Layer 4: Core (hotter center)
+      final coreColor = Color.lerp(Colors.white, baseColor, 0.4)!;
+      final core = Paint()..color = coreColor;
+      canvas.drawCircle(center, baseRadius * 0.4, core);
+    } else {
+      // Draw solid planetary body
+      final planetBody = Paint()..color = baseColor;
+      canvas.drawCircle(center, baseRadius, planetBody);
+
+      // Draw a subtle 3D shadow over the planet
+      final rect = Rect.fromCircle(center: center, radius: baseRadius);
+      final shadowPaint = Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Colors.transparent, Colors.black87],
+          stops: [0.4, 1.0],
+        ).createShader(rect);
+      canvas.drawCircle(center, baseRadius, shadowPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _AstrophysicalOrbPainter oldDelegate) {
+    return oldDelegate.object != object;
+  }
 }
 
 class _InfoRow extends StatelessWidget {
