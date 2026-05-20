@@ -72,7 +72,44 @@ class CelestialObjectDetailScreen extends ConsumerWidget {
                       Center(
                         child: Padding(
                           padding: const EdgeInsets.only(top: 70),
-                          child: _AstrophysicalVisualizer(object: object),
+                          child: Consumer(
+                            builder: (context, ref, child) {
+                              final wikiAsync = ref.watch(wikipediaSummaryProvider(object.name));
+                              
+                              final fallback = _AstrophysicalVisualizer(object: object);
+                              
+                              return AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 500),
+                                child: wikiAsync.maybeWhen(
+                                  data: (wikiData) {
+                                    if (wikiData?.imageUrl != null) {
+                                      return Container(
+                                        key: const ValueKey('wiki_image'),
+                                        width: 140,
+                                        height: 140,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          image: DecorationImage(
+                                            image: NetworkImage(wikiData!.imageUrl!),
+                                            fit: BoxFit.cover,
+                                          ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.black.withValues(alpha: 0.5),
+                                              blurRadius: 20,
+                                              spreadRadius: 2,
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    }
+                                    return SizedBox(key: const ValueKey('fallback'), child: fallback);
+                                  },
+                                  orElse: () => SizedBox(key: const ValueKey('fallback'), child: fallback),
+                                ),
+                              );
+                            },
+                          ),
                         ),
                       ),
                   ],
@@ -171,10 +208,11 @@ class CelestialObjectDetailScreen extends ConsumerWidget {
                             return AnimatedSwitcher(
                               duration: const Duration(milliseconds: 300),
                               child: wikiAsync.when(
-                                data: (summary) {
+                                data: (wikiData) {
+                                  final summary = wikiData?.summary ?? object.shortDescription;
                                   return Text(
-                                    summary ?? object.shortDescription,
-                                    key: ValueKey(summary ?? object.shortDescription),
+                                    summary,
+                                    key: ValueKey(summary),
                                     style: TextStyle(color: Colors.white.withValues(alpha: 0.62), height: 1.5, fontSize: 15),
                                   );
                                 },

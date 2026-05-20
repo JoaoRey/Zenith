@@ -7,7 +7,7 @@ final wikipediaServiceProvider = Provider<IWikipediaService>((ref) {
   return WikipediaServiceImpl();
 });
 
-final wikipediaSummaryProvider = FutureProvider.family<String?, String>((ref, queryName) async {
+final wikipediaSummaryProvider = FutureProvider.family<({String summary, String? imageUrl})?, String>((ref, queryName) async {
   final service = ref.read(wikipediaServiceProvider);
   return await service.getSummary(queryName);
 });
