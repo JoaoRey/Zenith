@@ -207,7 +207,7 @@ class CelestialObjectDetailScreen extends ConsumerWidget {
                             
                             return AnimatedSwitcher(
                               duration: const Duration(milliseconds: 300),
-                              child: wikiAsync.when(
+                              child: wikiAsync.maybeWhen(
                                 data: (wikiData) {
                                   final summary = wikiData?.summary ?? object.shortDescription;
                                   return Text(
@@ -216,31 +216,9 @@ class CelestialObjectDetailScreen extends ConsumerWidget {
                                     style: TextStyle(color: Colors.white.withValues(alpha: 0.62), height: 1.5, fontSize: 15),
                                   );
                                 },
-                                loading: () => Column(
-                                  key: const ValueKey('loading'),
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      object.shortDescription,
-                                      style: TextStyle(color: Colors.white.withValues(alpha: 0.62), height: 1.5, fontSize: 15),
-                                    ),
-                                    const SizedBox(height: 12),
-                                    const Row(
-                                      children: [
-                                        SizedBox(
-                                          width: 14,
-                                          height: 14,
-                                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white38),
-                                        ),
-                                        SizedBox(width: 10),
-                                        Text('Fetching Wikipedia details...', style: TextStyle(color: Colors.white38, fontSize: 12)),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                                error: (error, stack) => Text(
+                                orElse: () => Text(
                                   object.shortDescription,
-                                  key: const ValueKey('error'),
+                                  key: ValueKey(object.shortDescription),
                                   style: TextStyle(color: Colors.white.withValues(alpha: 0.62), height: 1.5, fontSize: 15),
                                 ),
                               ),
