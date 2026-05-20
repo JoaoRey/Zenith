@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../domain/entities/celestial_object.dart';
 import 'screens/search_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/sky_view_screen.dart';
@@ -13,12 +14,22 @@ class ZenithHome extends StatefulWidget {
 
 class _ZenithHomeState extends State<ZenithHome> {
   int _selectedIndex = 0;
+  CelestialObject? _skySelection;
 
-  final _pages = const [
-    SkyViewScreen(),
-    SearchScreen(),
-    SettingsScreen(),
-  ];
+  void _openSkyObject(CelestialObject object) {
+    setState(() {
+      _selectedIndex = 0;
+      _skySelection = object;
+    });
+  }
+
+  List<Widget> _buildPages() {
+    return [
+      SkyViewScreen(initialSelection: _skySelection),
+      const SearchScreen(),
+      SettingsScreen(onOpenSkyObject: _openSkyObject),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +45,7 @@ class _ZenithHomeState extends State<ZenithHome> {
         },
         child: KeyedSubtree(
           key: ValueKey(_selectedIndex),
-          child: _pages[_selectedIndex],
+          child: _buildPages()[_selectedIndex],
         ),
       ),
       bottomNavigationBar: Padding(
