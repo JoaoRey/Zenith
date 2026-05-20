@@ -58,43 +58,43 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
               ? const Center(
                   child: CircularProgressIndicator(color: Colors.white),
                 )
-              : Stack(
-                  children: [
-                    Positioned.fill(
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final paintSize = Size(constraints.maxWidth, constraints.maxHeight);
-                          return GestureDetector(
-                            onScaleStart: (details) {
-                              if (_isArMode) {
-                                HapticFeedback.mediumImpact();
-                                setState(() {
-                                  _isArMode = false;
-                                  _manualYaw = deviceOrientation?.yaw ?? 0.0;
-                                  _manualPitch = deviceOrientation?.pitch ?? 0.0;
-                                });
-                              }
-                              _baseZoom = _zoomScale;
-                            },
-                            onScaleUpdate: (details) {
-                              setState(() {
-                                _manualYaw -= details.focalPointDelta.dx * 0.2 / _zoomScale;
-                                _manualYaw %= 360.0;
-                                
-                                _manualPitch += details.focalPointDelta.dy * 0.2 / _zoomScale;
-                                _manualPitch = _manualPitch.clamp(-89.9, 89.9);
-                                
-                                _zoomScale = (_baseZoom * details.scale).clamp(0.5, 5.0);
-                              });
-                            },
-                            onTapUp: (details) => _handleSkyTap(
-                              context,
-                              skyState.skyObjects,
-                              details.localPosition,
-                              paintSize,
-                              effectiveOrientation,
-                              dynamicFov,
-                            ),
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    final paintSize = Size(constraints.maxWidth, constraints.maxHeight);
+                    return GestureDetector(
+                      onScaleStart: (details) {
+                        if (_isArMode) {
+                          HapticFeedback.mediumImpact();
+                          setState(() {
+                            _isArMode = false;
+                            _manualYaw = deviceOrientation?.yaw ?? 0.0;
+                            _manualPitch = deviceOrientation?.pitch ?? 0.0;
+                          });
+                        }
+                        _baseZoom = _zoomScale;
+                      },
+                      onScaleUpdate: (details) {
+                        setState(() {
+                          _manualYaw -= details.focalPointDelta.dx * 0.2 / _zoomScale;
+                          _manualYaw %= 360.0;
+                          
+                          _manualPitch += details.focalPointDelta.dy * 0.2 / _zoomScale;
+                          _manualPitch = _manualPitch.clamp(-89.9, 89.9);
+                          
+                          _zoomScale = (_baseZoom * details.scale).clamp(0.5, 20.0);
+                        });
+                      },
+                      onTapUp: (details) => _handleSkyTap(
+                        context,
+                        skyState.skyObjects,
+                        details.localPosition,
+                        paintSize,
+                        effectiveOrientation,
+                        dynamicFov,
+                      ),
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
                             child: CustomPaint(
                                 size: paintSize,
                                 painter: _InteractiveSkyPainter(
@@ -108,317 +108,345 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                                     dynamicFov: dynamicFov,
                                 ),
                             ),
-                          );
-                        },
-                      ),
-                    ),
-                    // --- AR DEBUG HUD ---
-                    // Positioned(
-                    //   top: 100,
-                    //   left: 16,
-                    //   child: Container(
-                    //     padding: const EdgeInsets.all(12),
-                    //     decoration: BoxDecoration(
-                    //       color: Colors.black.withValues(alpha: 0.8),
-                    //       borderRadius: BorderRadius.circular(8),
-                    //       border: Border.all(color: Colors.redAccent.withValues(alpha: 0.5)),
-                    //     ),
-                    //     child: Column(
-                    //       crossAxisAlignment: CrossAxisAlignment.start,
-                    //       children: [
-                    //         const Text('HARDWARE SENSORS:', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 12)),
-                    //         Text('Yaw (Compass): ${deviceOrientation?.yaw.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
-                    //         Text('Pitch (Up/Down): ${deviceOrientation?.pitch.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
-                    //         Text('Roll (Twist): ${deviceOrientation?.roll.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
-                    //         const SizedBox(height: 8),
-                    //         if (_selectedObject != null) ...[
-                    //           const Text('MATH ENGINE (Selected Object):', style: TextStyle(color: Colors.cyan, fontWeight: FontWeight.bold, fontSize: 12)),
-                    //           Text('Target Altitude: ${CalculateSkyPositionUseCase().execute(
-                    //             rightAscension: _selectedObject!.rightAscension, declination: _selectedObject!.declination, latitude: skyState.userLat, longitude: skyState.userLon, utcTime: DateTime.now().toUtc().add(skyState.ntpTimeOffset)).altitude.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
-                    //           Text('Target Azimuth: ${CalculateSkyPositionUseCase().execute(
-                    //             rightAscension: _selectedObject!.rightAscension, declination: _selectedObject!.declination, latitude: skyState.userLat, longitude: skyState.userLon, utcTime: DateTime.now().toUtc().add(skyState.ntpTimeOffset)).azimuth.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
-                    //         ]
-                    //       ],
-                    //     ),
-                    //   ),
-                    // ),
-                    // --- END DEBUG HUD ---
-                    Positioned(
-                      top: 16,
-                      right: 16,
-                      child: GestureDetector(
-                        onTap: () {
-                          if (!_isArMode) HapticFeedback.lightImpact();
-                          setState(() {
-                            _isArMode = true;
-                            _zoomScale = 1.0;
-                          });
-                        },
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (!_isArMode)
-                              Container(
-                                margin: const EdgeInsets.only(right: 12),
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                decoration: BoxDecoration(
-                                  color: Colors.redAccent.withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: Colors.redAccent.withValues(alpha: 0.4)),
-                                  boxShadow: [
-                                    BoxShadow(color: Colors.redAccent.withValues(alpha: 0.1), blurRadius: 8),
-                                  ],
-                                ),
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.my_location, color: Colors.redAccent, size: 14),
-                                    const SizedBox(width: 6),
-                                    const Text(
-                                      'RE-CENTER',
-                                      style: TextStyle(
-                                        color: Colors.redAccent,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        letterSpacing: 1.2,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            _CompassBadge(
-                              yaw: effectiveOrientation.yaw,
-                              isArMode: _isArMode,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'CELESTIAL MAP',
-                                    style: TextStyle(
-                                      letterSpacing: 2,
-                                      color: Color(0xFF8AA4C7),
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    children: [
-                                      const Text(
-                                        'Zenith',
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 28,
-                                          fontWeight: FontWeight.w600,
-                                          fontStyle: FontStyle.italic,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ],
                           ),
-                          const SizedBox(height: 24),
-                          const Spacer(),
-                          if (_selectedObject != null)
-                            Center(
-                              child: GestureDetector(
-                                onTap: () => _openDetail(context, _selectedObject!),
-                                child: Hero(
-                                  tag: 'featured-object-${_selectedObject!.id}',
-                                  child: Container(
-                                    width: 220,
-                                    height: 220,
+                        // --- AR DEBUG HUD ---
+                        // Positioned(
+                        //   top: 100,
+                        //   left: 16,
+                        //   child: Container(
+                        //     padding: const EdgeInsets.all(12),
+                        //     decoration: BoxDecoration(
+                        //       color: Colors.black.withValues(alpha: 0.8),
+                        //       borderRadius: BorderRadius.circular(8),
+                        //       border: Border.all(color: Colors.redAccent.withValues(alpha: 0.5)),
+                        //     ),
+                        //     child: Column(
+                        //       crossAxisAlignment: CrossAxisAlignment.start,
+                        //       children: [
+                        //         const Text('HARDWARE SENSORS:', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 12)),
+                        //         Text('Yaw (Compass): ${deviceOrientation?.yaw.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
+                        //         Text('Pitch (Up/Down): ${deviceOrientation?.pitch.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
+                        //         Text('Roll (Twist): ${deviceOrientation?.roll.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
+                        //         const SizedBox(height: 8),
+                        //         if (_selectedObject != null) ...[
+                        //           const Text('MATH ENGINE (Selected Object):', style: TextStyle(color: Colors.cyan, fontWeight: FontWeight.bold, fontSize: 12)),
+                        //           Text('Target Altitude: ${CalculateSkyPositionUseCase().execute(
+                        //             rightAscension: _selectedObject!.rightAscension, declination: _selectedObject!.declination, latitude: skyState.userLat, longitude: skyState.userLon, utcTime: DateTime.now().toUtc().add(skyState.ntpTimeOffset)).altitude.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
+                        //           Text('Target Azimuth: ${CalculateSkyPositionUseCase().execute(
+                        //             rightAscension: _selectedObject!.rightAscension, declination: _selectedObject!.declination, latitude: skyState.userLat, longitude: skyState.userLon, utcTime: DateTime.now().toUtc().add(skyState.ntpTimeOffset)).azimuth.toStringAsFixed(1)}°', style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace')),
+                        //         ]
+                        //       ],
+                        //     ),
+                        //   ),
+                        // ),
+                        // --- END DEBUG HUD ---
+                        Positioned(
+                        top: 16,
+                        right: 16,
+                        child: GestureDetector(
+                            onTap: () {
+                            if (!_isArMode) HapticFeedback.lightImpact();
+                            setState(() {
+                                _isArMode = true;
+                                _zoomScale = 1.0;
+                            });
+                            },
+                            child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                                if (!_isArMode)
+                                Container(
+                                    margin: const EdgeInsets.only(right: 12),
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                     decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(28),
-                                      border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-                                      color: Colors.white.withValues(alpha: 0.03),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: _selectedObject!.accentColor.withValues(alpha: 0.15),
-                                          blurRadius: 30,
-                                          spreadRadius: 4,
-                                        ),
-                                      ],
+                                    color: Colors.redAccent.withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(color: Colors.redAccent.withValues(alpha: 0.4)),
+                                    boxShadow: [
+                                        BoxShadow(color: Colors.redAccent.withValues(alpha: 0.1), blurRadius: 8),
+                                    ],
                                     ),
-                                    child: Stack(
-                                      children: [
-                                        Positioned.fill(
-                                          child: CustomPaint(
-                                            painter: _ObjectOrbPainter(
-                                              _selectedObject!.accentColor,
-                                              _selectedObject!,
-                                            ),
-                                          ),
+                                    child: Row(
+                                    children: [
+                                        const Icon(Icons.my_location, color: Colors.redAccent, size: 14),
+                                        const SizedBox(width: 6),
+                                        const Text(
+                                        'RE-CENTER',
+                                        style: TextStyle(
+                                            color: Colors.redAccent,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            letterSpacing: 1.2,
                                         ),
-                                        Positioned(
-                                          top: 16,
-                                          left: 16,
-                                          child: _InfoChip(
-                                            label: 'RIGHT ASC.',
-                                            value: '${_selectedObject!.rightAscension.toStringAsFixed(1)}°',
-                                            accent: _selectedObject!.accentColor,
-                                          ),
                                         ),
-                                        Positioned(
-                                          right: 16,
-                                          bottom: 16,
-                                          child: _InfoChip(
-                                            label: 'MAGNITUDE',
-                                            value: _selectedObject!.magnitude.toStringAsFixed(2),
-                                            accent: _selectedObject!.accentColor,
-                                          ),
-                                        ),
-                                      ],
+                                    ],
                                     ),
-                                  ),
                                 ),
-                              ),
+                                _CompassBadge(
+                                yaw: effectiveOrientation.yaw,
+                                isArMode: _isArMode,
+                                ),
+                            ],
                             ),
-                          const SizedBox(height: 20),
-                          if (_selectedObject != null)
-                            Center(
-                              child: Column(
+                        ),
+                        ),
+                        Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                            Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    _selectedObject!.headline,
-                                    style: TextStyle(
-                                      color: Colors.white.withValues(alpha: 0.6),
-                                      fontSize: 13,
-                                      letterSpacing: 2.5,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    _selectedObject!.name,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 34,
-                                      fontFamily: 'serif',
-                                      height: 1.1,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                                    child: Text(
-                                      _selectedObject!.shortDescription,
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 13, height: 1.4),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          const SizedBox(height: 20),
-                          if (skyState.isUsingFallbackLocation && _selectedObject == null)
-                            Center(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF0F172A).withValues(alpha: 0.92),
-                                  borderRadius: BorderRadius.circular(18),
-                                  border: Border.all(color: const Color(0xFF7BD7FF).withValues(alpha: 0.28)),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(0xFF7BD7FF).withValues(alpha: 0.12),
-                                      blurRadius: 20,
-                                      spreadRadius: 1,
-                                    ),
-                                  ],
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: const [
-                                        Icon(Icons.location_off, color: Color(0xFF7BD7FF), size: 18),
-                                        SizedBox(width: 8),
-                                        Text(
-                                          'GPS inactive',
-                                          style: TextStyle(
-                                            color: Color(0xFFE6F1FF),
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            letterSpacing: 0.2,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 6),
+                                Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
                                     const Text(
-                                      'Viewing sky from FEUP default location.\nEnable GPS for accuracy.',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: Color(0xFFBFD3EE),
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w500,
-                                      ),
+                                        'CELESTIAL MAP',
+                                        style: TextStyle(
+                                        letterSpacing: 2,
+                                        color: Color(0xFF8AA4C7),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        ),
                                     ),
-                                    if (skyState.locationStatusMessage != null)
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 6),
-                                        child: Text(
-                                          skyState.locationStatusMessage!,
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                            color: Color(0xFF8AA4C7),
-                                            fontSize: 12,
-                                          ),
+                                    const SizedBox(height: 8),
+                                    Row(
+                                        children: [
+                                        const Text(
+                                            'Zenith',
+                                            style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 28,
+                                            fontWeight: FontWeight.w600,
+                                            fontStyle: FontStyle.italic,
+                                            ),
                                         ),
-                                      ),
-                                    const SizedBox(height: 6),
-                                    if (skyState.canOpenLocationSettings)
-                                      TextButton.icon(
-                                        onPressed: () => ref
-                                            .read(skyViewControllerProvider.notifier)
-                                            .openLocationSettings(),
-                                        icon: const Icon(Icons.settings, size: 16),
-                                        label: const Text('Open Settings'),
-                                        style: TextButton.styleFrom(
-                                          foregroundColor: const Color(0xFF7BD7FF),
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                          visualDensity: VisualDensity.compact,
-                                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                        ),
-                                      ),
-                                    if (skyState.isLocationTimedOut)
-                                      TextButton.icon(
-                                        onPressed: () => ref
-                                            .read(skyViewControllerProvider.notifier)
-                                            .retryLocationLookup(),
-                                        icon: const Icon(Icons.refresh, size: 16),
-                                        label: const Text('Retry'),
-                                        style: TextButton.styleFrom(
-                                          foregroundColor: const Color(0xFF7BD7FF),
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                          visualDensity: VisualDensity.compact,
-                                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                        ),
-                                      ),
-                                  ],
+                                        ],
+                                    ),
+                                    ],
                                 ),
-                              ),
+                                ],
                             ),
-                        ],
-                      ),
+                            const SizedBox(height: 24),
+                            const Spacer(),
+                            if (_selectedObject != null)
+                                Center(
+                                child: GestureDetector(
+                                    onTap: () => _openDetail(context, _selectedObject!),
+                                    child: Hero(
+                                    tag: 'featured-object-${_selectedObject!.id}',
+                                    child: Container(
+                                        width: 220,
+                                        height: 220,
+                                        decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(28),
+                                        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                                        color: Colors.white.withValues(alpha: 0.03),
+                                        boxShadow: [
+                                            BoxShadow(
+                                            color: _selectedObject!.accentColor.withValues(alpha: 0.15),
+                                            blurRadius: 30,
+                                            spreadRadius: 4,
+                                            ),
+                                        ],
+                                        ),
+                                        child: Stack(
+                                        children: [
+                                            Positioned.fill(
+                                            child: CustomPaint(
+                                                painter: _ObjectOrbPainter(
+                                                _selectedObject!.accentColor,
+                                                _selectedObject!,
+                                                ),
+                                            ),
+                                            ),
+                                            Positioned(
+                                            top: 16,
+                                            left: 16,
+                                            child: _InfoChip(
+                                                label: 'RIGHT ASC.',
+                                                value: '${_selectedObject!.rightAscension.toStringAsFixed(1)}°',
+                                                accent: _selectedObject!.accentColor,
+                                            ),
+                                            ),
+                                            Positioned(
+                                            bottom: 16,
+                                            right: 16,
+                                            child: _InfoChip(
+                                                label: 'MAGNITUDE',
+                                                value: _selectedObject!.magnitude.toStringAsFixed(2),
+                                                accent: _selectedObject!.accentColor,
+                                            ),
+                                            ),
+                                            Positioned(
+                                            top: 16,
+                                            right: 16,
+                                            child: Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                                decoration: BoxDecoration(
+                                                color: _selectedObject!.accentColor.withValues(alpha: 0.15),
+                                                borderRadius: BorderRadius.circular(16),
+                                                border: Border.all(color: _selectedObject!.accentColor.withValues(alpha: 0.3)),
+                                                ),
+                                                child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                    Icon(Icons.touch_app, color: _selectedObject!.accentColor, size: 14),
+                                                    const SizedBox(width: 4),
+                                                    Text(
+                                                    'TAP',
+                                                    style: TextStyle(
+                                                        color: _selectedObject!.accentColor,
+                                                        fontSize: 10,
+                                                        fontWeight: FontWeight.bold,
+                                                        letterSpacing: 1.2,
+                                                    ),
+                                                    ),
+                                                ],
+                                                ),
+                                            ),
+                                            ),
+                                        ],
+                                        ),
+                                    ),
+                                    ),
+                                ),
+                                ),
+                            const SizedBox(height: 20),
+                            if (_selectedObject != null)
+                                Center(
+                                child: Column(
+                                    children: [
+                                    Text(
+                                        _selectedObject!.headline,
+                                        style: TextStyle(
+                                        color: Colors.white.withValues(alpha: 0.6),
+                                        fontSize: 13,
+                                        letterSpacing: 2.5,
+                                        ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                        _selectedObject!.name,
+                                        style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 34,
+                                        fontFamily: 'serif',
+                                        height: 1.1,
+                                        ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                                        child: Text(
+                                        _selectedObject!.shortDescription,
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 13, height: 1.4),
+                                        ),
+                                    ),
+                                    ],
+                                ),
+                                ),
+                            const SizedBox(height: 20),
+                            if (skyState.isUsingFallbackLocation && _selectedObject == null)
+                                Center(
+                                child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                    decoration: BoxDecoration(
+                                    color: const Color(0xFF0F172A).withValues(alpha: 0.92),
+                                    borderRadius: BorderRadius.circular(18),
+                                    border: Border.all(color: const Color(0xFF7BD7FF).withValues(alpha: 0.28)),
+                                    boxShadow: [
+                                        BoxShadow(
+                                        color: const Color(0xFF7BD7FF).withValues(alpha: 0.12),
+                                        blurRadius: 20,
+                                        spreadRadius: 1,
+                                        ),
+                                    ],
+                                    ),
+                                    child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                        Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: const [
+                                            Icon(Icons.location_off, color: Color(0xFF7BD7FF), size: 18),
+                                            SizedBox(width: 8),
+                                            Text(
+                                            'GPS inactive',
+                                            style: TextStyle(
+                                                color: Color(0xFFE6F1FF),
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                                letterSpacing: 0.2,
+                                            ),
+                                            ),
+                                        ],
+                                        ),
+                                        const SizedBox(height: 6),
+                                        const Text(
+                                        'Viewing sky from FEUP default location.\nEnable GPS for accuracy.',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                            color: Color(0xFFBFD3EE),
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w500,
+                                        ),
+                                        ),
+                                        if (skyState.locationStatusMessage != null)
+                                        Padding(
+                                            padding: const EdgeInsets.only(top: 6),
+                                            child: Text(
+                                            skyState.locationStatusMessage!,
+                                            textAlign: TextAlign.center,
+                                            style: const TextStyle(
+                                                color: Color(0xFF8AA4C7),
+                                                fontSize: 12,
+                                            ),
+                                            ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        if (skyState.canOpenLocationSettings)
+                                        TextButton.icon(
+                                            onPressed: () => ref
+                                                .read(skyViewControllerProvider.notifier)
+                                                .openLocationSettings(),
+                                            icon: const Icon(Icons.settings, size: 16),
+                                            label: const Text('Open Settings'),
+                                            style: TextButton.styleFrom(
+                                            foregroundColor: const Color(0xFF7BD7FF),
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                            visualDensity: VisualDensity.compact,
+                                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                            ),
+                                        ),
+                                        if (skyState.isLocationTimedOut)
+                                        TextButton.icon(
+                                            onPressed: () => ref
+                                                .read(skyViewControllerProvider.notifier)
+                                                .retryLocationLookup(),
+                                            icon: const Icon(Icons.refresh, size: 16),
+                                            label: const Text('Retry'),
+                                            style: TextButton.styleFrom(
+                                            foregroundColor: const Color(0xFF7BD7FF),
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                            visualDensity: VisualDensity.compact,
+                                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                            ),
+                                        ),
+                                    ],
+                                    ),
+                                ),
+                                ),
+                            ],
+                        ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  );
+                },
+              ),
         ),
       ),
     );
