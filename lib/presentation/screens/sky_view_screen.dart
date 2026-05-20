@@ -113,6 +113,7 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                         paintSize,
                         effectiveOrientation,
                         dynamicFov,
+                        dynamicMagnitudeLimit,
                       ),
                       child: Stack(
                         children: [
@@ -482,6 +483,7 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
         Size paintSize,
         DeviceOrientation deviceOrientation,
         double fov,
+        double magnitudeLimit,
     ) {
         final skyState = ref.read(skyViewControllerProvider);
         final trueNtpTime = DateTime.now().toUtc().add(skyState.ntpTimeOffset);
@@ -489,8 +491,18 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
 
         CelestialObject? tappedObject;
         double closestDistance = double.infinity;
+        bool pastStarLimit = false;
 
         for (final obj in objects) {
+            if (obj.type == ObjectType.star) {
+                if (obj.magnitude > magnitudeLimit) {
+                    pastStarLimit = true;
+                    continue;
+                }
+            } else if (pastStarLimit) {
+                // Planets/satellites are still processed
+            }
+
             final localPos = useCase.execute(
                 rightAscension: obj.rightAscension,
                 declination: obj.declination,
@@ -725,6 +737,44 @@ class _InteractiveSkyPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5;
 
+        // ============================================================
+        // PRECOMPUTE ALL FRAME-CONSTANT VALUES (once per paint call)
+        // ============================================================
+        const double deg2rad = math.pi / 180.0;
+
+        // Observer latitude trig (constant for entire frame)
+        final double latRad = userLat * deg2rad;
+        final double sinLat = math.sin(latRad);
+        final double cosLat = math.cos(latRad);
+
+        // Local Sidereal Time (constant for entire frame)
+        // Same as in CalculateSkyPositionUseCase
+        final double d = trueNtpTime.difference(DateTime.utc(2000, 1, 1, 12)).inSeconds / 86400.0;
+        double lstDeg = (280.46061837 + 360.98564736629 * d + userLon) % 360.0;
+        if (lstDeg < 0) lstDeg += 360.0;
+        final double lstRad = lstDeg * deg2rad;
+
+        // Camera orientation trig (constant for entire frame)
+        final double camAltRad = (deviceOrientation?.pitch ?? 0.0) * deg2rad;
+        final double camAzRad = (deviceOrientation?.yaw ?? 0.0) * deg2rad;
+        final double sinCamAlt = math.sin(camAltRad);
+        final double cosCamAlt = math.cos(camAltRad);
+        final double sinCamAz = math.sin(camAzRad);
+        final double cosCamAz = math.cos(camAzRad);
+
+        // Projection constants (constant for entire frame)
+        final double focalLength = (size.width / 2) / math.tan((dynamicFov / 2) * deg2rad);
+        final double halfW = size.width / 2;
+        final double halfH = size.height / 2;
+
+        // Roll rotation (constant for entire frame)
+        final double rollRad = -(deviceOrientation?.roll ?? 0.0) * deg2rad;
+        final double cosRoll = math.cos(rollRad);
+        final double sinRoll = math.sin(rollRad);
+
+        // Zoom-adjusted magnitude boost for rendering
+        final double magBoost = 5.0 * (math.log(zoomScale) / math.ln10);
+
         // Draw each celestial object as an interactive marker
         // Objects are sorted by magnitude (brightest first). Stars beyond the
         // magnitude limit are skipped, but we must continue iterating to render
@@ -741,7 +791,40 @@ class _InteractiveSkyPainter extends CustomPainter {
                 // worth checking. (planets/satellites never get filtered out)
             }
     
-            final screenPos = _calculateScreenPosition(obj, size, userLat, userLon, trueNtpTime);
+            final double decRad = obj.declination * deg2rad;
+            final double sinDec = math.sin(decRad);
+            final double cosDec = math.cos(decRad);
+
+            // Hour angle
+            final double haRad = lstRad - (obj.rightAscension * deg2rad);
+
+            // RA/Dec → Alt/Az (inlined spherical trig)
+            final double sinAlt = sinDec * sinLat + cosDec * cosLat * math.cos(haRad);
+            final double altRad = math.asin(sinAlt);
+            final double cosAlt = math.cos(altRad);
+
+            final double cosAzNum = sinDec - sinLat * sinAlt;
+            final double cosAzDen = cosLat * cosAlt;
+            double azRad = math.acos((cosAzNum / cosAzDen).clamp(-1.0, 1.0));
+            if (math.sin(haRad) > 0) azRad = (2 * math.pi) - azRad;
+
+            // Gnomonic projection (Az/Alt → screen)
+            final double deltaAz = azRad - camAzRad;
+            final double cosC = sinCamAlt * sinAlt + cosCamAlt * cosAlt * math.cos(deltaAz);
+            if (cosC <= 0.0) continue; // Behind camera
+
+            final double projX = (cosAlt * math.sin(deltaAz)) / cosC;
+            final double projY = (cosCamAlt * sinAlt - sinCamAlt * cosAlt * math.cos(deltaAz)) / cosC;
+
+            final double rawX = halfW + projX * focalLength;
+            final double rawY = halfH - projY * focalLength;
+
+            // Apply roll
+            final double vx = rawX - halfW;
+            final double vy = rawY - halfH;
+            final double screenX = halfW + vx * cosRoll - vy * sinRoll;
+            final double screenY = halfH + vx * sinRoll + vy * cosRoll;
+            final Offset screenPos = Offset(screenX, screenY);
 
             if (screenPos == null) continue;
 
