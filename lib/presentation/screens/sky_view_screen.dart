@@ -474,7 +474,12 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
         }
 
         if (tappedObject != null) {
-            setState(() => _selectedObject = tappedObject);
+            if (_selectedObject?.id == tappedObject.id) {
+                // Toggle off if tapping the already selected object
+                setState(() => _selectedObject = null);
+            } else {
+                setState(() => _selectedObject = tappedObject);
+            }
         } else {
             if (_selectedObject != null) setState(() => _selectedObject = null);
         }
