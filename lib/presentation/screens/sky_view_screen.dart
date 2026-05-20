@@ -21,7 +21,7 @@ class SkyViewScreen extends ConsumerStatefulWidget {
   ConsumerState<SkyViewScreen> createState() => _SkyViewScreenState();
 }
 
-class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
+class _SkyViewScreenState extends ConsumerState<SkyViewScreen> with SingleTickerProviderStateMixin {
   CelestialObject? _selectedObject;
   
   bool _isArMode = true;
@@ -30,10 +30,37 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
   double _baseZoom = 1.0;
   double _zoomScale = 1.0;
 
+  late AnimationController _inertiaController;
+  Animation<Offset>? _inertiaAnimation;
+  Offset _lastInertiaOffset = Offset.zero;
+
   @override
   void initState() {
     super.initState();
     _selectedObject = widget.initialSelection;
+    
+    _inertiaController = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));
+    _inertiaController.addListener(() {
+      if (_inertiaAnimation == null) return;
+      final currentOffset = _inertiaAnimation!.value;
+      final delta = currentOffset - _lastInertiaOffset;
+      _lastInertiaOffset = currentOffset;
+
+      setState(() {
+        final cosPitch = math.max(0.4, math.cos(_manualPitch * math.pi / 180.0));
+        _manualYaw -= (delta.dx * 0.2 / _zoomScale) / cosPitch;
+        _manualYaw %= 360.0;
+        
+        _manualPitch += delta.dy * 0.2 / _zoomScale;
+        _manualPitch = _manualPitch.clamp(-89.9, 89.9);
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _inertiaController.dispose();
+    super.dispose();
   }
 
   @override
@@ -85,6 +112,7 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                     final paintSize = Size(constraints.maxWidth, constraints.maxHeight);
                     return GestureDetector(
                       onScaleStart: (details) {
+                        _inertiaController.stop();
                         if (_isArMode) {
                           HapticFeedback.mediumImpact();
                           setState(() {
@@ -97,7 +125,10 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                       },
                       onScaleUpdate: (details) {
                         setState(() {
-                          _manualYaw -= details.focalPointDelta.dx * 0.2 / _zoomScale;
+                          // Soften the spherical distortion correction. 
+                          // Cap the speed multiplier at 2.5x (1 / 0.4) to prevent wild spinning
+                          final cosPitch = math.max(0.4, math.cos(_manualPitch * math.pi / 180.0));
+                          _manualYaw -= (details.focalPointDelta.dx * 0.2 / _zoomScale) / cosPitch;
                           _manualYaw %= 360.0;
                           
                           _manualPitch += details.focalPointDelta.dy * 0.2 / _zoomScale;
@@ -105,6 +136,17 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                           
                           _zoomScale = (_baseZoom * details.scale).clamp(0.5, 20.0);
                         });
+                      },
+                      onScaleEnd: (details) {
+                        final velocity = details.velocity.pixelsPerSecond;
+                        if (velocity.distance > 200) {
+                          final drift = velocity * 0.3;
+                          _lastInertiaOffset = Offset.zero;
+                          _inertiaAnimation = Tween<Offset>(begin: Offset.zero, end: drift).animate(
+                            CurvedAnimation(parent: _inertiaController, curve: Curves.easeOutCubic)
+                          );
+                          _inertiaController.forward(from: 0.0);
+                        }
                       },
                       onTapUp: (details) => _handleSkyTap(
                         context,
@@ -493,6 +535,26 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
         double closestDistance = double.infinity;
         bool pastStarLimit = false;
 
+        // ============================================================
+        // FAST FRUSTUM CULLING SETUP
+        // Calculate the camera's Declination to quickly reject off-screen stars
+        // ============================================================
+        const double deg2rad = math.pi / 180.0;
+        final double latRad = skyState.userLat * deg2rad;
+        final double sinLat = math.sin(latRad);
+        final double cosLat = math.cos(latRad);
+        
+        final double camAltRad = deviceOrientation.pitch * deg2rad;
+        final double camAzRad = deviceOrientation.yaw * deg2rad;
+        final double sinCamAlt = math.sin(camAltRad);
+        final double cosCamAlt = math.cos(camAltRad);
+        final double cosCamAz = math.cos(camAzRad);
+
+        final double sinCamDec = sinCamAlt * sinLat + cosCamAlt * cosLat * cosCamAz;
+        final double camDecRad = math.asin(sinCamDec.clamp(-1.0, 1.0));
+        // Generous margin for the screen diagonal
+        final double fovDecMargin = fov * math.max(1.0, paintSize.height / paintSize.width) * deg2rad;
+
         for (final obj in objects) {
             if (obj.type == ObjectType.star) {
                 if (obj.magnitude > magnitudeLimit) {
@@ -501,6 +563,11 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
                 }
             } else if (pastStarLimit) {
                 // Planets/satellites are still processed
+            }
+
+            // Fast Rejection (Declination check) - skip if outside the camera's declination band
+            if ((obj.declination * deg2rad - camDecRad).abs() > fovDecMargin) {
+                continue;
             }
 
             final localPos = useCase.execute(
@@ -759,7 +826,6 @@ class _InteractiveSkyPainter extends CustomPainter {
         final double camAzRad = (deviceOrientation?.yaw ?? 0.0) * deg2rad;
         final double sinCamAlt = math.sin(camAltRad);
         final double cosCamAlt = math.cos(camAltRad);
-        final double sinCamAz = math.sin(camAzRad);
         final double cosCamAz = math.cos(camAzRad);
 
         // Projection constants (constant for entire frame)
@@ -772,8 +838,11 @@ class _InteractiveSkyPainter extends CustomPainter {
         final double cosRoll = math.cos(rollRad);
         final double sinRoll = math.sin(rollRad);
 
-        // Zoom-adjusted magnitude boost for rendering
-        final double magBoost = 5.0 * (math.log(zoomScale) / math.ln10);
+        // Fast frustum culling setup (calculate camera Declination)
+        final double sinCamDec = sinCamAlt * sinLat + cosCamAlt * cosLat * cosCamAz;
+        final double camDecRad = math.asin(sinCamDec.clamp(-1.0, 1.0));
+        // Generous margin based on screen aspect ratio
+        final double fovDecMargin = dynamicFov * math.max(1.0, size.height / size.width) * deg2rad;
 
         // Draw each celestial object as an interactive marker
         // Objects are sorted by magnitude (brightest first). Stars beyond the
@@ -790,8 +859,13 @@ class _InteractiveSkyPainter extends CustomPainter {
                 // We've passed all visible stars. Only non-star objects remain
                 // worth checking. (planets/satellites never get filtered out)
             }
-    
+
+            // ---- FAST FRUSTUM CULLING (Declination check) ----
             final double decRad = obj.declination * deg2rad;
+            if ((decRad - camDecRad).abs() > fovDecMargin) {
+                continue; // Star is physically too far north or south to be on screen
+            }
+    
             final double sinDec = math.sin(decRad);
             final double cosDec = math.cos(decRad);
 
@@ -825,8 +899,6 @@ class _InteractiveSkyPainter extends CustomPainter {
             final double screenX = halfW + vx * cosRoll - vy * sinRoll;
             final double screenY = halfH + vx * sinRoll + vy * cosRoll;
             final Offset screenPos = Offset(screenX, screenY);
-
-            if (screenPos == null) continue;
 
             // Don't render if off-screen (with some margin)
             if (screenPos.dx < -100 || screenPos.dx > size.width + 100 ||
@@ -1181,28 +1253,6 @@ class _InteractiveSkyPainter extends CustomPainter {
                 );
             }
         }
-    }
-
-    Offset? _calculateScreenPosition(
-        CelestialObject obj, 
-        Size screenSize, 
-        double lat, 
-        double lon, 
-        DateTime time
-    ) {
-        if (deviceOrientation == null) return null;
-
-        // Run the Spherical Trigonometry
-        final useCase = CalculateSkyPositionUseCase();
-        final localPosition = useCase.execute(
-            rightAscension: obj.rightAscension,
-            declination: obj.declination,
-            latitude: lat,
-            longitude: lon,
-            utcTime: time,
-        );
-
-        return _calculateScreenPositionFromAzAlt(localPosition.azimuth, localPosition.altitude, screenSize);
     }
 
     Offset? _calculateScreenPositionFromAzAlt(
