@@ -13,7 +13,9 @@ import '../providers/sky_view_controller.dart';
 import 'celestial_object_detail_screen.dart';
 
 class SkyViewScreen extends ConsumerStatefulWidget {
-  const SkyViewScreen({super.key});
+  const SkyViewScreen({super.key, this.initialSelection});
+
+  final CelestialObject? initialSelection;
 
   @override
   ConsumerState<SkyViewScreen> createState() => _SkyViewScreenState();
@@ -27,6 +29,22 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> {
   double _manualPitch = 0.0;
   double _baseZoom = 1.0;
   double _zoomScale = 1.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedObject = widget.initialSelection;
+  }
+
+  @override
+  void didUpdateWidget(covariant SkyViewScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialSelection?.id != oldWidget.initialSelection?.id) {
+      setState(() {
+        _selectedObject = widget.initialSelection;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

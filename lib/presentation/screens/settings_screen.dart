@@ -2,12 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/entities/app_user.dart';
+import '../../domain/entities/celestial_object.dart';
 import '../providers/auth_provider.dart';
+import '../providers/favorites_provider.dart';
+import 'favorites_screen.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.onOpenSkyObject});
+
+  final ValueChanged<CelestialObject>? onOpenSkyObject;
 
   @override
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
@@ -41,9 +46,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  void _openFavorites() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => FavoritesScreen(
+          onSelectObject: (object) {
+            widget.onOpenSkyObject?.call(object);
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
+    final favoritesState = ref.watch(favoritesControllerProvider);
+    final favoritesCount = favoritesState.value?.length ?? 0;
 
     return Scaffold(
       backgroundColor: const Color(0xFF0A0F1A),
@@ -247,6 +266,38 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const SizedBox(height: 18),
               ],
+
+              _SectionCard(
+                title: 'Favorites',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Keep your saved stars and planets organized in one place.',
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.6), height: 1.5),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: _openFavorites,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF78DFFF),
+                          foregroundColor: const Color(0xFF071018),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        icon: const Icon(Icons.favorite),
+                        label: Text(
+                          favoritesCount == 0 ? 'View favorites' : 'View favorites ($favoritesCount)',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
 
               _SectionCard(
                 title: 'Instrument alignment',
