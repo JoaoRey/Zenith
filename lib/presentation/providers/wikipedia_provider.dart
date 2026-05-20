@@ -7,7 +7,21 @@ final wikipediaServiceProvider = Provider<IWikipediaService>((ref) {
   return WikipediaServiceImpl();
 });
 
-final wikipediaSummaryProvider = FutureProvider.family<({String summary, String? imageUrl, String? imagePath})?, String>((ref, queryName) async {
-  final service = ref.read(wikipediaServiceProvider);
-  return await service.getSummary(queryName);
-});
+final wikipediaSummaryProvider = FutureProvider.family<({String summary, String? imageUrl, String? imagePath})?, ({String primary, String? fallback})>(
+  (ref, query) async {
+    final service = ref.read(wikipediaServiceProvider);
+    final primary = query.primary.trim();
+    final fallback = query.fallback?.trim();
+
+    if (primary.isNotEmpty) {
+      final primaryResult = await service.getSummary(primary);
+      if (primaryResult != null) return primaryResult;
+    }
+
+    if (fallback != null && fallback.isNotEmpty && fallback != primary) {
+      return await service.getSummary(fallback);
+    }
+
+    return null;
+  },
+);

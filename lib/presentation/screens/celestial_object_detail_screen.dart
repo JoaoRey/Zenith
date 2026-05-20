@@ -13,11 +13,20 @@ class CelestialObjectDetailScreen extends ConsumerWidget {
 
   final CelestialObject object;
 
+  ({String primary, String? fallback}) _buildWikiQuery(CelestialObject object) {
+    final designation = object.designation?.trim();
+    if (designation != null && designation.isNotEmpty) {
+      return (primary: designation, fallback: object.name);
+    }
+    return (primary: object.name, fallback: null);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final favoritesState = ref.watch(favoritesControllerProvider);
     final isFavorite = favoritesState.value?.any((item) => item.id == object.id) ?? false;
     final isBusy = favoritesState.isLoading;
+    final wikiQuery = _buildWikiQuery(object);
 
     return Scaffold(
       backgroundColor: const Color(0xFF090D18),
@@ -76,7 +85,7 @@ class CelestialObjectDetailScreen extends ConsumerWidget {
                           padding: const EdgeInsets.only(top: 70),
                           child: Consumer(
                             builder: (context, ref, child) {
-                              final wikiAsync = ref.watch(wikipediaSummaryProvider(object.name));
+                              final wikiAsync = ref.watch(wikipediaSummaryProvider(wikiQuery));
                               
                               final fallback = _AstrophysicalVisualizer(object: object);
                               
@@ -217,7 +226,7 @@ class CelestialObjectDetailScreen extends ConsumerWidget {
                         const SizedBox(height: 18),
                         Consumer(
                           builder: (context, ref, child) {
-                            final wikiAsync = ref.watch(wikipediaSummaryProvider(object.name));
+                            final wikiAsync = ref.watch(wikipediaSummaryProvider(wikiQuery));
                             
                             return AnimatedSwitcher(
                               duration: const Duration(milliseconds: 300),

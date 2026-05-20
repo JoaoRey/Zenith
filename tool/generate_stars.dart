@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 const Map<String, String> greekAlphabet = {
   'Alp': 'Alpha', 'Bet': 'Beta', 'Gam': 'Gamma', 'Del': 'Delta',
   'Eps': 'Epsilon', 'Zet': 'Zeta', 'Eta': 'Eta', 'The': 'Theta',
@@ -33,9 +35,42 @@ const Map<String, String> constellationMap = {
   'vul': 'Vulpecula'
 };
 
+const Map<String, String> constellationGenitiveMap = {
+  'and': 'Andromedae', 'ant': 'Antliae', 'aps': 'Apodis', 'aqr': 'Aquarii', 'aql': 'Aquilae',
+  'ara': 'Arae', 'ari': 'Arietis', 'aur': 'Aurigae', 'boo': 'Boötis', 'cae': 'Caeli',
+  'cam': 'Camelopardalis', 'cnc': 'Cancri', 'cvn': 'Canum Venaticorum', 'cma': 'Canis Majoris',
+  'cmi': 'Canis Minoris', 'cap': 'Capricorni', 'car': 'Carinae', 'cas': 'Cassiopeiae',
+  'cen': 'Centauri', 'cep': 'Cephei', 'cet': 'Ceti', 'cha': 'Chamaeleontis',
+  'cir': 'Circini', 'col': 'Columbae', 'com': 'Comae Berenices', 'cra': 'Coronae Australis',
+  'crb': 'Coronae Borealis', 'crv': 'Corvi', 'crt': 'Crateris', 'cru': 'Crucis',
+  'cyg': 'Cygni', 'del': 'Delphini', 'dor': 'Doradus', 'dra': 'Draconis', 'equ': 'Equulei',
+  'eri': 'Eridani', 'for': 'Fornacis', 'gem': 'Geminorum', 'gru': 'Gruis', 'her': 'Herculis',
+  'hor': 'Horologii', 'hya': 'Hydrae', 'hyi': 'Hydri', 'ind': 'Indi', 'lac': 'Lacertae',
+  'leo': 'Leonis', 'lmi': 'Leonis Minoris', 'lep': 'Leporis', 'lib': 'Librae', 'lup': 'Lupi',
+  'lyn': 'Lyncis', 'lyr': 'Lyrae', 'men': 'Mensae', 'mic': 'Microscopii', 'mon': 'Monocerotis',
+  'mus': 'Muscae', 'nor': 'Normae', 'oct': 'Octantis', 'oph': 'Ophiuchi', 'ori': 'Orionis',
+  'pav': 'Pavonis', 'peg': 'Pegasi', 'per': 'Persei', 'phe': 'Phoenicis', 'pic': 'Pictoris',
+  'psc': 'Piscium', 'psa': 'Piscis Austrini', 'pup': 'Puppis', 'pyx': 'Pyxidis',
+  'ret': 'Reticuli', 'sge': 'Sagittae', 'sgr': 'Sagittarii', 'sco': 'Scorpii',
+  'scl': 'Sculptoris', 'sct': 'Scuti', 'ser': 'Serpentis', 'sex': 'Sextantis', 'tau': 'Tauri',
+  'tel': 'Telescopii', 'tri': 'Trianguli', 'tra': 'Trianguli Australis', 'tuc': 'Tucanae',
+  'uma': 'Ursae Majoris', 'umi': 'Ursae Minoris', 'vel': 'Velorum', 'vir': 'Virginis', 'vol': 'Volantis',
+  'vul': 'Vulpeculae'
+};
+
 void main() async {
-  final inputFile = File('hyg_v42.csv'); 
-  final outputFile = File('stars.json');
+  final cwd = Directory.current;
+  Directory rootDir = cwd;
+  final assetsDir = Directory(p.join(cwd.path, 'assets'));
+  final toolDir = Directory(p.join(cwd.path, 'tool'));
+  if (!await assetsDir.exists() && await Directory(p.join(cwd.path, '..', 'assets')).exists()) {
+    rootDir = Directory(p.join(cwd.path, '..'));
+  } else if (!await toolDir.exists() && await Directory(p.join(cwd.path, '..', 'tool')).exists()) {
+    rootDir = Directory(p.join(cwd.path, '..'));
+  }
+
+  final inputFile = File(p.join(rootDir.path, 'tool', 'hyg_v42.csv'));
+  final outputFile = File(p.join(rootDir.path, 'assets', 'stars.json'));
 
   final lines = await inputFile.readAsLines();
   final List<Map<String, dynamic>> outputCatalog = [];
@@ -102,15 +137,16 @@ void main() async {
 
     final rawCon = row[conIndex].toLowerCase();
     final fullConstellationName = constellationMap[rawCon] ?? 'Unknown';
+    final fullConstellationGenitive = constellationGenitiveMap[rawCon] ?? fullConstellationName;
 
     final bayer = row[bayerIndex];
     final flam = row[flamIndex];
     String? designation;
     if (bayer.isNotEmpty) {
       final greek = greekAlphabet[bayer] ?? bayer;
-      designation = '$greek $fullConstellationName';
+      designation = '$greek $fullConstellationGenitive';
     } else if (flam.isNotEmpty) {
-      designation = '$flam $fullConstellationName';
+      designation = '$flam $fullConstellationGenitive';
     }
 
     outputCatalog.add({
@@ -129,5 +165,5 @@ void main() async {
   }
 
   await outputFile.writeAsString(jsonEncode(outputCatalog));
-  print('Successfully exported ${outputCatalog.length} stars to stars.json!');
+  print('Successfully exported ${outputCatalog.length} stars to ${outputFile.path}!');
 }
