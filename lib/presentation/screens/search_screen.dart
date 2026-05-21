@@ -9,6 +9,13 @@ import '../models/celestial_object_ui.dart';
 import 'apod_viewer_screen.dart';
 import 'celestial_object_detail_screen.dart';
 
+class _SearchableObject {
+  final CelestialObject object;
+  final String searchableText;
+  
+  _SearchableObject(this.object, this.searchableText);
+}
+
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key, required this.onSelectObject});
   final ValueChanged<CelestialObject> onSelectObject;
@@ -25,6 +32,7 @@ class _SearchScreenState extends State<SearchScreen> {
   bool _loadingObjects = true;
   String? _objectsError;
   List<CelestialObject> _celestialObjects = const <CelestialObject>[];
+  List<_SearchableObject> _searchableObjects = const <_SearchableObject>[];
   late final http.Client _httpClient;
   late final AstronomyRepositoryImpl _astronomyRepo;
 
@@ -56,10 +64,16 @@ class _SearchScreenState extends State<SearchScreen> {
   Future<void> _loadCelestialObjects() async {
     try {
       final objects = await _astronomyRepo.getCatalogObjects();
-      objects.sort((left, right) => left.name.toLowerCase().compareTo(right.name.toLowerCase()));
+      
+      final searchables = objects.map((obj) {
+        final raw = '${obj.name} ${obj.categoryLabel} ${obj.designation ?? ''} ${obj.constellation ?? ''}'.toLowerCase();
+        return _SearchableObject(obj, _normalizeString(raw));
+      }).toList();
+      
       if (mounted) {
         setState(() {
           _celestialObjects = objects;
+          _searchableObjects = searchables;
           _loadingObjects = false;
           _objectsError = null;
         });
@@ -68,6 +82,7 @@ class _SearchScreenState extends State<SearchScreen> {
       if (mounted) {
         setState(() {
           _celestialObjects = const <CelestialObject>[];
+          _searchableObjects = const <_SearchableObject>[];
           _loadingObjects = false;
           _objectsError = 'Unable to load catalog.';
         });
@@ -82,26 +97,48 @@ class _SearchScreenState extends State<SearchScreen> {
     super.dispose();
   }
 
+  String _normalizeString(String text) {
+    // Fast-path: If the string is purely ASCII, skip the heavy diacritic replacement loop
+    bool isAscii = true;
+    for (int i = 0; i < text.length; i++) {
+      if (text.codeUnitAt(i) >= 128) {
+        isAscii = false;
+        break;
+      }
+    }
+    if (isAscii) return text;
+
+    var withDia = 'ÀÁÂÃÄÅàáâãäåÒÓÔÕÕÖØòóôõöøÈÉÊËèéêëðÇçÐÌÍÎÏìíîïÙÚÛÜùúûüÑñŠšŸÿýŽž';
+    var withoutDia = 'AAAAAAaaaaaaOOOOOOOooooooEEEEeeeeeCcDIIIIiiiiUUUUuuuuNnSsYyyZz';
+    var result = text;
+    for (int i = 0; i < withDia.length; i++) {
+      result = result.replaceAll(withDia[i], withoutDia[i]);
+    }
+    return result;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final query = _query.trim().toLowerCase();
+    final rawQuery = _query.trim().toLowerCase();
+    final query = _normalizeString(rawQuery);
     final isEmpty = query.isEmpty;
     final filtered = isEmpty
         ? const <CelestialObject>[]
         : () {
-            final results = _celestialObjects.where((object) {
-              final name = object.name.toLowerCase();
-              final category = object.categoryLabel.toLowerCase();
-              final designation = object.designation?.toLowerCase();
-              final constellation = object.constellation?.toLowerCase();
-              return name.contains(query) ||
-                  category.contains(query) ||
-                  (designation?.contains(query) ?? false) ||
-                  (constellation?.contains(query) ?? false);
-            }).toList();
-
-            results.sort((left, right) =>
-                left.name.toLowerCase().compareTo(right.name.toLowerCase()));
+            final results = _searchableObjects
+                .where((item) => item.searchableText.contains(query))
+                .map((item) => item.object)
+                .toList();
+    
+            results.sort((left, right) {
+              final leftIsCon = left.categoryLabel == 'Constellation';
+              final rightIsCon = right.categoryLabel == 'Constellation';
+              
+              if (leftIsCon && !rightIsCon) return -1;
+              if (!leftIsCon && rightIsCon) return 1;
+              
+              return left.name.toLowerCase().compareTo(right.name.toLowerCase());
+            });
 
             if (results.length > 200) {
               return results.sublist(0, 200);

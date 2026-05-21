@@ -17,6 +17,9 @@ class CelestialObjectDetailScreen extends ConsumerWidget {
   final ValueChanged<CelestialObject>? onSelectObject;
 
   ({String primary, String? fallback}) _buildWikiQuery(CelestialObject object) {
+    if (object.type == ObjectType.constellation) {
+      return (primary: '${object.name} (constellation)', fallback: object.name);
+    }
     if (object.type == ObjectType.planet && object.name.toLowerCase() != 'earth') {
       return (primary: '${object.name} (planet)', fallback: object.name);
     }
@@ -243,29 +246,31 @@ class CelestialObjectDetailScreen extends ConsumerWidget {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        _InfoRow(
-                          title: 'APPARENT MAGNITUDE',
-                          value: object.magnitude.toStringAsFixed(2),
-                          subtitle: 'MAGNITUDE',
-                          accentColor: object.accentColor,
-                          icon: Icons.brightness_high,
-                        ),
-                        const SizedBox(height: 10),
-                        _InfoRow(
-                          title: 'DISTANCE',
-                          value: object.formattedDistance,
-                          subtitle: object.distanceUnitLabel,
-                          accentColor: object.accentColor,
-                          icon: Icons.straighten,
-                        ),
-                        const SizedBox(height: 10),
-                        _InfoRow(
-                          title: 'SPECTRAL TYPE',
-                          value: object.spectralType ?? 'N/A',
-                          subtitle: 'CLASSIFICATION',
-                          accentColor: object.accentColor,
-                          icon: Icons.waves,
-                        ),
+                        if (object.type != ObjectType.constellation) ...[
+                          _InfoRow(
+                            title: 'APPARENT MAGNITUDE',
+                            value: object.magnitude.toStringAsFixed(2),
+                            subtitle: 'MAGNITUDE',
+                            accentColor: object.accentColor,
+                            icon: Icons.brightness_high,
+                          ),
+                          const SizedBox(height: 10),
+                          _InfoRow(
+                            title: 'DISTANCE',
+                            value: object.formattedDistance,
+                            subtitle: object.distanceUnitLabel,
+                            accentColor: object.accentColor,
+                            icon: Icons.straighten,
+                          ),
+                          const SizedBox(height: 10),
+                          _InfoRow(
+                            title: 'SPECTRAL TYPE',
+                            value: object.spectralType ?? 'N/A',
+                            subtitle: 'CLASSIFICATION',
+                            accentColor: object.accentColor,
+                            icon: Icons.waves,
+                          ),
+                        ],
                         const SizedBox(height: 18),
                         Consumer(
                           builder: (context, ref, child) {

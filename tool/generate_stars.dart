@@ -164,6 +164,61 @@ void main() async {
     });
   }
 
+  // Generate Constellation CelestialObjects
+  final conFile = File(p.join(rootDir.path, 'assets', 'constellation_data.json'));
+  if (await conFile.exists()) {
+    final conData = jsonDecode(await conFile.readAsString()) as Map<String, dynamic>;
+    
+    // Create a fast lookup for stars
+    final starMap = { for (var star in outputCatalog) star['id'] as String: star };
+
+    for (final entry in conData.entries) {
+      final conId = entry.key; // e.g. "Ori"
+      final data = entry.value;
+      
+      final lines = data['lines'] as List?;
+      if (lines != null && lines.isNotEmpty) {
+        double sumRa = 0.0;
+        double sumDec = 0.0;
+        int count = 0;
+        
+        final Set<String> uniqueStars = {};
+        for (final line in lines) {
+          uniqueStars.add(line[0].toString());
+          uniqueStars.add(line[1].toString());
+        }
+
+        for (final slug in uniqueStars) {
+          final star = starMap[slug];
+          if (star != null) {
+            sumRa += star['rightAscension'] as double;
+            sumDec += star['declination'] as double;
+            count++;
+          }
+        }
+        
+        if (count > 0) {
+          final avgRa = sumRa / count;
+          final avgDec = sumDec / count;
+          final conName = constellationMap[conId.toLowerCase()] ?? conId;
+          
+          outputCatalog.add({
+            "id": conId,
+            "name": conName,
+            "type": "constellation",
+            "rightAscension": double.parse(avgRa.toStringAsFixed(3)),
+            "declination": double.parse(avgDec.toStringAsFixed(3)),
+            "magnitude": 0.0,
+            "distanceLy": 0.0,
+            "spectralType": "Constellation",
+            "constellation": conName,
+            "colorIndex": 0.0
+          });
+        }
+      }
+    }
+  }
+
   await outputFile.writeAsString(jsonEncode(outputCatalog));
-  print('Successfully exported ${outputCatalog.length} stars to ${outputFile.path}!');
+  print('Successfully exported ${outputCatalog.length} objects (including constellations) to ${outputFile.path}!');
 }

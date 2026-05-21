@@ -359,8 +359,10 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> with SingleTicker
                                             bottom: 16,
                                             right: 16,
                                             child: _InfoChip(
-                                                label: 'MAGNITUDE',
-                                                value: _selectedObject!.magnitude.toStringAsFixed(2),
+                                                label: _selectedObject!.type == ObjectType.constellation ? 'DECLINATION' : 'MAGNITUDE',
+                                                value: _selectedObject!.type == ObjectType.constellation 
+                                                    ? '${_selectedObject!.declination.toStringAsFixed(1)}°'
+                                                    : _selectedObject!.magnitude.toStringAsFixed(2),
                                                 accent: _selectedObject!.accentColor,
                                             ),
                                             ),
@@ -575,6 +577,9 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> with SingleTicker
         final double fovDecMargin = fov * math.max(1.0, paintSize.height / paintSize.width) * deg2rad;
 
         for (final obj in objects) {
+            // Constellations are hit-tested via their lines below, not their centroid
+            if (obj.type == ObjectType.constellation) continue;
+            
             if (obj.type == ObjectType.star) {
                 if (obj.magnitude > magnitudeLimit) {
                     pastStarLimit = true;
@@ -614,11 +619,80 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> with SingleTicker
             final brightness = 5.0 - (obj.magnitude * 0.8).clamp(0, 4.5);
             final visualRadius = isSun ? 24.0 : brightness.clamp(2.0, 8.0);
             
-            final tapThreshold = math.max(visualRadius * 2.0, 40.0);
+            final tapThreshold = math.max(visualRadius * 2.0, 24.0);
 
             if (distance <= tapThreshold && distance < closestDistance) {
                 closestDistance = distance;
                 tappedObject = obj;
+            }
+        }
+        
+        // Priority 2: Check for constellation line taps if no star/planet was tapped
+        if (tappedObject == null) {
+            double closestLineDistance = 30.0; // Tap radius for lines
+            String? tappedConstellationId;
+
+            double pointLineDist(Offset p, Offset a, Offset b) {
+                final double l2 = (a - b).distanceSquared;
+                if (l2 == 0) return (p - a).distance;
+                double t = ((p.dx - a.dx) * (b.dx - a.dx) + (p.dy - a.dy) * (b.dy - a.dy)) / l2;
+                t = t.clamp(0.0, 1.0);
+                final Offset projection = Offset(a.dx + t * (b.dx - a.dx), a.dy + t * (b.dy - a.dy));
+                return (p - projection).distance;
+            }
+
+            final Map<String, Offset?> projectedCache = {};
+            Offset? getProjectedPos(CelestialObject star) {
+                if (projectedCache.containsKey(star.id)) return projectedCache[star.id];
+                
+                if ((star.declination * deg2rad - camDecRad).abs() > fovDecMargin) {
+                    projectedCache[star.id] = null;
+                    return null;
+                }
+
+                final localPos = useCase.execute(
+                    rightAscension: star.rightAscension,
+                    declination: star.declination,
+                    latitude: skyState.userLat,
+                    longitude: skyState.userLon,
+                    utcTime: trueNtpTime,
+                );
+                final screenPos = SkyProjection.project(localPos.azimuth, localPos.altitude, deviceOrientation, paintSize, fov);
+                projectedCache[star.id] = screenPos;
+                return screenPos;
+            }
+
+            final starLookup = { for (var obj in objects) obj.id: obj };
+
+            for (final con in skyState.constellationData.entries) {
+                final conId = con.key;
+                final lines = con.value['lines'] as List?;
+                if (lines != null) {
+                    for (final line in lines) {
+                        final star1 = starLookup[line[0]];
+                        final star2 = starLookup[line[1]];
+                        if (star1 != null && star2 != null) {
+                            final pos1 = getProjectedPos(star1);
+                            final pos2 = getProjectedPos(star2);
+                            if (pos1 != null && pos2 != null) {
+                                final d = pointLineDist(tapPosition, pos1, pos2);
+                                if (d < closestLineDistance) {
+                                    closestLineDistance = d;
+                                    tappedConstellationId = conId;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            
+            if (tappedConstellationId != null) {
+                for (final obj in objects) {
+                    if (obj.id == tappedConstellationId && obj.type == ObjectType.constellation) {
+                        tappedObject = obj;
+                        break;
+                    }
+                }
             }
         }
 
@@ -1015,19 +1089,8 @@ class _InteractiveSkyPainter extends CustomPainter {
                 final conDataMap = constellationData[centralConstellationId];
                 if (conDataMap == null) continue;
                 
-                // Check if the selected star belongs to this constellation
-                bool isSelectedConstellation = false;
-                if (selectedObject != null) {
-                    final lines = conDataMap['lines'] as List?;
-                    if (lines != null) {
-                        for (final line in lines) {
-                            if (line[0] == selectedObject!.id || line[1] == selectedObject!.id) {
-                                isSelectedConstellation = true;
-                                break;
-                            }
-                        }
-                    }
-                }
+                // Check if the constellation itself is selected
+                bool isSelectedConstellation = selectedObject?.id == centralConstellationId;
                 
                 // Mathematically smooth ease-out (Smoothstep)
                 double alphaMultiplier = 1.0;
@@ -1140,6 +1203,9 @@ class _InteractiveSkyPainter extends CustomPainter {
         // planets (which may have higher magnitudes, e.g. Neptune at ~8).
         bool pastStarLimit = false;
         for (final obj in objects) {
+            // Prevent drawing a glowing dot for constellations themselves
+            if (obj.type == ObjectType.constellation) continue;
+            
             if (obj.type == ObjectType.star) {
                 if (obj.magnitude > magnitudeLimit) {
                     pastStarLimit = true;
