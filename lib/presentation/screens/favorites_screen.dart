@@ -37,16 +37,33 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Zenith',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white, fontSize: 24, fontStyle: FontStyle.italic),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'FAVORITES',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white.withValues(alpha: 0.4), letterSpacing: 3, fontSize: 11),
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: IconButton(
+                      icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 20),
+                      onPressed: () => Navigator.of(context).pop(),
+                      splashRadius: 24,
+                    ),
+                  ),
+                  Column(
+                    children: [
+                      const Text(
+                        'Zenith',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.white, fontSize: 24, fontStyle: FontStyle.italic),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'FAVORITES',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.4), letterSpacing: 3, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ],
               ),
               const SizedBox(height: 20),
               TextField(

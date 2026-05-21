@@ -9,6 +9,7 @@ import '../widgets/zenith_snackbar.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/entities/celestial_object.dart';
 import '../providers/auth_provider.dart';
+import '../providers/sync_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/sky_view_controller.dart';
@@ -75,6 +76,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     );
     if (confirmed == true) {
+      await ref.read(syncServiceProvider).clearLocalData();
       await ref.read(authRepositoryProvider).signOut();
     }
   }
@@ -283,7 +285,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               try {
                                 final user = await ref.read(authRepositoryProvider).signInWithGoogle();
                                 if (user != null && mounted) {
-                                  Navigator.of(context).popUntil((route) => route.isFirst);
+                                  await ref.read(syncServiceProvider).handleGoogleAuthSync(user.id);
+                                  if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
                                 }
                               } catch (e) {
                                 final message = e.toString().replaceAll('Exception: ', '');

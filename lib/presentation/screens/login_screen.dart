@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/auth_provider.dart';
+import '../providers/sync_provider.dart';
 import '../widgets/zenith_snackbar.dart';
 import 'register_screen.dart';
 
@@ -39,10 +40,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     if (!_formKey.currentState!.validate()) return;
     setState(() { _loading = true; _error = null; });
     try {
-      await ref.read(authRepositoryProvider).signIn(
+      final user = await ref.read(authRepositoryProvider).signIn(
         email: _emailCtl.text.trim(),
         password: _passCtl.text,
       );
+      await ref.read(syncServiceProvider).pullCloudDataToLocal(user.id);
       if (mounted) {
         Navigator.of(context).popUntil((route) => route.isFirst);
       }

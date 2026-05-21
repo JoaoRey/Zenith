@@ -72,6 +72,12 @@ class FavoritesRepositoryImpl implements IFavoritesRepository {
     );
   }
 
+  @override
+  Future<void> clearFavorites() async {
+    final db = await _getDatabase();
+    await db.delete(_favoritesTable);
+  }
+
   Map<String, dynamic> _toSqlite(CelestialObject object) {
     return {
       'id': object.id,

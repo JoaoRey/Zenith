@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/auth_provider.dart';
+import '../providers/sync_provider.dart';
 import 'login_screen.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -42,11 +43,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
     if (!_formKey.currentState!.validate()) return;
     setState(() { _loading = true; _error = null; });
     try {
-      await ref.read(authRepositoryProvider).register(
+      final user = await ref.read(authRepositoryProvider).register(
         email: _emailCtl.text.trim(),
         password: _passCtl.text,
         displayName: _nameCtl.text.trim(),
       );
+      await ref.read(syncServiceProvider).pushLocalDataToCloud(user.id);
       // AuthGate will automatically navigate to home. Pop back to root
       // so the updated auth state becomes visible (shows ZenithHome).
       if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
