@@ -26,7 +26,7 @@ class _ZenithHomeState extends State<ZenithHome> {
   List<Widget> _buildPages() {
     return [
       SkyViewScreen(initialSelection: _skySelection),
-      const SearchScreen(),
+      SearchScreen(onSelectObject: _openSkyObject),
       SettingsScreen(onOpenSkyObject: _openSkyObject),
     ];
   }

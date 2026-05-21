@@ -4,16 +4,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/entities/celestial_object.dart';
+import '../../domain/entities/enums.dart';
 import '../models/celestial_object_ui.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/wikipedia_provider.dart';
 
 class CelestialObjectDetailScreen extends ConsumerWidget {
-  const CelestialObjectDetailScreen({super.key, required this.object});
+  const CelestialObjectDetailScreen({super.key, required this.object, this.onSelectObject});
 
   final CelestialObject object;
+  final ValueChanged<CelestialObject>? onSelectObject;
 
   ({String primary, String? fallback}) _buildWikiQuery(CelestialObject object) {
+    if (object.type == ObjectType.planet && object.name.toLowerCase() != 'earth') {
+      return (primary: '${object.name} (planet)', fallback: object.name);
+    }
     final designation = object.designation?.trim();
     if (designation != null && designation.isNotEmpty) {
       return (primary: designation, fallback: object.name);
@@ -59,18 +64,52 @@ class CelestialObjectDetailScreen extends ConsumerWidget {
                                       'Zenith',
                                       style: TextStyle(color: Colors.white, fontStyle: FontStyle.italic, fontSize: 26),
                                     ),
-                                    InkWell(
-                                      onTap: () => Navigator.of(context).pop(),
-                                      borderRadius: BorderRadius.circular(20),
-                                      child: Container(
-                                        width: 40,
-                                        height: 40,
-                                        decoration: BoxDecoration(
-                                          color: Colors.white.withValues(alpha: 0.08),
-                                          borderRadius: BorderRadius.circular(14),
+                                    Row(
+                                      children: [
+                                          InkWell(
+                                            onTap: isBusy
+                                                ? null
+                                                : () async {
+                                                    try {
+                                                      await ref
+                                                          .read(favoritesControllerProvider.notifier)
+                                                          .toggleFavorite(object);
+                                                    } catch (_) {
+                                                      if (!context.mounted) return;
+                                                      ScaffoldMessenger.of(context).showSnackBar(
+                                                        const SnackBar(content: Text('Unable to update favorites right now.')),
+                                                      );
+                                                    }
+                                                  },
+                                            borderRadius: BorderRadius.circular(20),
+                                            child: Container(
+                                              width: 40,
+                                              height: 40,
+                                              decoration: BoxDecoration(
+                                                color: Colors.white.withValues(alpha: 0.08),
+                                                borderRadius: BorderRadius.circular(14),
+                                              ),
+                                              child: Icon(
+                                                isFavorite ? Icons.favorite : Icons.favorite_border,
+                                                color: isFavorite ? Colors.red : Colors.white,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                        InkWell(
+                                          onTap: () => Navigator.of(context).pop(),
+                                          borderRadius: BorderRadius.circular(20),
+                                          child: Container(
+                                            width: 40,
+                                            height: 40,
+                                            decoration: BoxDecoration(
+                                              color: Colors.white.withValues(alpha: 0.08),
+                                              borderRadius: BorderRadius.circular(14),
+                                            ),
+                                            child: const Icon(Icons.close, color: Colors.white),
+                                          ),
                                         ),
-                                        child: const Icon(Icons.close, color: Colors.white),
-                                      ),
+                                      ],
                                     ),
                                   ],
                                 ),
@@ -150,11 +189,16 @@ class CelestialObjectDetailScreen extends ConsumerWidget {
                       BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 28, offset: const Offset(0, -8)),
                     ],
                   ),
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      return SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: constraints.maxHeight - 42), // 18 top padding + 24 bottom padding
+                          child: IntrinsicHeight(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
 
                         Text(
                           object.headline,
@@ -248,33 +292,30 @@ class CelestialObjectDetailScreen extends ConsumerWidget {
                             );
                           },
                         ),
-                        const SizedBox(height: 18),
+                        const Expanded(child: SizedBox(height: 18)),
                         ElevatedButton.icon(
-                          onPressed: isBusy
-                              ? null
-                              : () async {
-                                  try {
-                                    await ref
-                                        .read(favoritesControllerProvider.notifier)
-                                        .toggleFavorite(object);
-                                  } catch (_) {
-                                    if (!context.mounted) return;
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(content: Text('Unable to update favorites right now.')),
-                                    );
-                                  }
-                                },
+                          onPressed: () {
+                            if (onSelectObject != null) {
+                              onSelectObject!(object);
+                            }
+                            Navigator.of(context).pop();
+                          },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: object.accentColor,
                             foregroundColor: const Color(0xFF071018),
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                            elevation: onSelectObject != null ? 2 : 0,
                           ),
-                          icon: Icon(isFavorite ? Icons.favorite : Icons.favorite_border),
-                          label: Text(isFavorite ? 'Remove from favorites' : 'Add to favorites'),
+                          icon: Icon(onSelectObject != null ? Icons.my_location : Icons.expand_more),
+                          label: Text(onSelectObject != null ? 'Locate in Sky' : 'Return to Sky'),
                         ),
-                      ],
-                    ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }
                   ),
                 ),
               ),

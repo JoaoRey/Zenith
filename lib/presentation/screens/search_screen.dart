@@ -10,7 +10,8 @@ import 'apod_viewer_screen.dart';
 import 'celestial_object_detail_screen.dart';
 
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  const SearchScreen({super.key, required this.onSelectObject});
+  final ValueChanged<CelestialObject> onSelectObject;
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -323,7 +324,10 @@ class _SearchScreenState extends State<SearchScreen> {
                           onTap: () => Navigator.of(context).push(
                             PageRouteBuilder(
                               transitionDuration: const Duration(milliseconds: 280),
-                              pageBuilder: (_, animation, secondaryAnimation) => CelestialObjectDetailScreen(object: object),
+                              pageBuilder: (_, animation, secondaryAnimation) => CelestialObjectDetailScreen(
+                                object: object,
+                                onSelectObject: widget.onSelectObject,
+                              ),
                               transitionsBuilder: (_, animation, secondaryAnimation, child) {
                                 return FadeTransition(
                                   opacity: animation,
