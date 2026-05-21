@@ -51,8 +51,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
       await ref.read(syncServiceProvider).pushLocalDataToCloud(user.id);
       // AuthGate will automatically navigate to home. Pop back to root
       // so the updated auth state becomes visible (shows ZenithHome).
-      if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (e) {
+      if (!mounted) return;
       setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _loading = false);

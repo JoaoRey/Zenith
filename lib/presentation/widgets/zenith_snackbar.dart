@@ -3,24 +3,19 @@ import 'package:flutter/material.dart';
 enum SnackBarType { info, success, error }
 
 void showZenithSnackBar(BuildContext context, String message, {SnackBarType type = SnackBarType.info}) {
-  Color bgColor;
   Color iconColor;
   IconData icon;
 
   switch (type) {
     case SnackBarType.success:
-      bgColor = const Color(0xFF20E0A0).withValues(alpha: 0.15);
       iconColor = const Color(0xFF20E0A0);
       icon = Icons.check_circle_outline;
       break;
     case SnackBarType.error:
-      bgColor = const Color(0xFFFF6B6B).withValues(alpha: 0.15);
       iconColor = const Color(0xFFFF6B6B);
       icon = Icons.error_outline;
       break;
     case SnackBarType.info:
-    default:
-      bgColor = const Color(0xFF78DFFF).withValues(alpha: 0.15);
       iconColor = const Color(0xFF78DFFF);
       icon = Icons.info_outline;
       break;

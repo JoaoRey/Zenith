@@ -72,7 +72,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                 style: const TextStyle(color: Color(0xFF071018)),
                 decoration: InputDecoration(
                   hintText: 'Search favorites...',
-                  hintStyle: TextStyle(color: Color(0xFF071018).withOpacity(0.4)),
+                  hintStyle: TextStyle(color: Color(0xFF071018).withValues(alpha: 0.4)),
                   filled: true,
                   fillColor: Colors.white,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
@@ -103,7 +103,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
 
                     return ListView.separated(
                       itemCount: filtered.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (context, index) {
                         final object = filtered[index];
                         return _FavoriteTile(
@@ -135,7 +135,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                       ),
                     ),
                   ),
-                  error: (_, __) => Center(
+                  error: (_, _) => Center(
                     child: Text(
                       'Unable to load favorites right now.',
                       style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),

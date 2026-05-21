@@ -45,10 +45,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         password: _passCtl.text,
       );
       await ref.read(syncServiceProvider).pullCloudDataToLocal(user.id);
-      if (mounted) {
-        Navigator.of(context).popUntil((route) => route.isFirst);
-      }
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (e) {
+      if (!mounted) return;
       setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -63,10 +63,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     }
     try {
       await ref.read(authRepositoryProvider).sendPasswordResetEmail(email);
-      if (mounted) {
-        showZenithSnackBar(context, 'Password reset link sent to $email', type: SnackBarType.success);
-      }
+      if (!mounted) return;
+      showZenithSnackBar(context, 'Password reset link sent to $email', type: SnackBarType.success);
     } catch (e) {
+      if (!mounted) return;
       setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
     }
   }

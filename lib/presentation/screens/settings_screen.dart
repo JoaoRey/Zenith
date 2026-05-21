@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../widgets/zenith_snackbar.dart';
 import '../../domain/entities/app_user.dart';
@@ -284,11 +283,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             onPressed: () async {
                               try {
                                 final user = await ref.read(authRepositoryProvider).signInWithGoogle();
-                                if (user != null && mounted) {
+                                if (user != null) {
                                   await ref.read(syncServiceProvider).handleGoogleAuthSync(user.id);
-                                  if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+                                  if (!context.mounted) return;
+                                  Navigator.of(context).popUntil((route) => route.isFirst);
                                 }
                               } catch (e) {
+                                if (!context.mounted) return;
                                 final message = e.toString().replaceAll('Exception: ', '');
                                 showZenithSnackBar(context, message, type: SnackBarType.error);
                               }
@@ -426,7 +427,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       title: const Text('Haptic Feedback', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                       subtitle: Text('Subtle vibrations when interacting with objects', style: TextStyle(color: Colors.white.withValues(alpha: 0.45))),
                       value: hapticFeedback,
-                      activeColor: const Color(0xFF78DFFF),
+                      activeThumbColor: const Color(0xFF78DFFF),
                       onChanged: (value) => ref.read(hapticFeedbackProvider.notifier).toggle(value),
                     ),
                   ],
@@ -442,7 +443,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       title: const Text('Constellation Labels', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                       subtitle: Text('Identify celestial patterns', style: TextStyle(color: Colors.white.withValues(alpha: 0.45))),
                       value: constellationLabels,
-                      activeColor: const Color(0xFF78DFFF),
+                      activeThumbColor: const Color(0xFF78DFFF),
                       onChanged: (value) => ref.read(constellationLabelsProvider.notifier).toggle(value),
                     ),
                     const SizedBox(height: 8),
