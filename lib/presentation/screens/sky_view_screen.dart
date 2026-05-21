@@ -925,6 +925,8 @@ class _InteractiveSkyPainter extends CustomPainter {
         final double fovDecMargin = dynamicFov * math.max(1.0, size.height / size.width) * deg2rad;
 
         // Draw Constellations (Lines and Images)
+        final Set<String> forcedVisibleStarIds = {};
+        
         if (deviceOrientation != null) {
             final Map<String, Offset?> projectedCache = {};
 
@@ -972,14 +974,25 @@ class _InteractiveSkyPainter extends CustomPainter {
                 
                 final lines = conDataMap['lines'] as List?;
                 if (lines != null && lines.isNotEmpty) {
-                    // Sample the first star of the first line to find rough position
-                    final star = starLookup[lines[0][0]];
-                    if (star != null) {
-                        final pos = getProjectedPos(star);
-                        if (pos != null) {
-                            final dist = (pos - screenCenter).distance;
-                            constellationDistances.add(MapEntry(conId, dist));
+                    double minStarDist = double.infinity;
+                    
+                    for (final line in lines) {
+                        for (int i = 0; i < 2; i++) {
+                            final star = starLookup[line[i]];
+                            if (star != null) {
+                                final pos = getProjectedPos(star);
+                                if (pos != null) {
+                                    final dist = (pos - screenCenter).distance;
+                                    if (dist < minStarDist) {
+                                        minStarDist = dist;
+                                    }
+                                }
+                            }
                         }
+                    }
+                    
+                    if (minStarDist != double.infinity) {
+                        constellationDistances.add(MapEntry(conId, minStarDist));
                     }
                 }
             }
@@ -1002,6 +1015,20 @@ class _InteractiveSkyPainter extends CustomPainter {
                 final conDataMap = constellationData[centralConstellationId];
                 if (conDataMap == null) continue;
                 
+                // Check if the selected star belongs to this constellation
+                bool isSelectedConstellation = false;
+                if (selectedObject != null) {
+                    final lines = conDataMap['lines'] as List?;
+                    if (lines != null) {
+                        for (final line in lines) {
+                            if (line[0] == selectedObject!.id || line[1] == selectedObject!.id) {
+                                isSelectedConstellation = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                
                 // Mathematically smooth ease-out (Smoothstep)
                 double alphaMultiplier = 1.0;
                 if (dist > fadeStartDist) {
@@ -1012,19 +1039,24 @@ class _InteractiveSkyPainter extends CustomPainter {
                     alphaMultiplier = 1.0 - smoothT;
                 }
                 
-                final currentAlpha = 0.15 * alphaMultiplier;
+                // Boost brightness if selected
+                final double baseImgAlpha = isSelectedConstellation ? 0.35 : 0.15;
+                final double baseLineAlpha = isSelectedConstellation ? 0.45 : 0.15;
+                
+                final currentImgAlpha = baseImgAlpha * alphaMultiplier;
+                final currentLineAlpha = baseLineAlpha * alphaMultiplier;
                 
                 // If opacity is practically zero, skip drawing entirely to save performance
-                if (currentAlpha < 0.005) continue;
+                if (currentImgAlpha < 0.005) continue;
                 
                 final imgPaint = Paint()
-                    ..color = const Color(0xFFFFFFFF).withValues(alpha: currentAlpha)
+                    ..color = const Color(0xFFFFFFFF).withValues(alpha: currentImgAlpha)
                     ..blendMode = BlendMode.screen;
                     
                 final linePaint = Paint()
-                    ..color = Colors.white.withValues(alpha: currentAlpha)
+                    ..color = Colors.white.withValues(alpha: currentLineAlpha)
                     ..style = PaintingStyle.stroke
-                    ..strokeWidth = 1.0;
+                    ..strokeWidth = isSelectedConstellation ? 1.5 : 1.0;
 
                 final imageNode = conDataMap['image'];
                 if (imageNode != null) {
@@ -1085,6 +1117,9 @@ class _InteractiveSkyPainter extends CustomPainter {
                         final star2 = starLookup[line[1]];
 
                         if (star1 != null && star2 != null) {
+                            forcedVisibleStarIds.add(star1.id);
+                            forcedVisibleStarIds.add(star2.id);
+
                             final screenPos1 = getProjectedPos(star1);
                             final screenPos2 = getProjectedPos(star2);
 
@@ -1108,8 +1143,9 @@ class _InteractiveSkyPainter extends CustomPainter {
             if (obj.type == ObjectType.star) {
                 if (obj.magnitude > magnitudeLimit) {
                     pastStarLimit = true;
-                    // ALWAYS render the selected object so the user doesn't lose track of it when zooming out
-                    if (selectedObject == null || obj.id != selectedObject!.id) {
+                    // ALWAYS render if it's the selected object or part of a visible constellation
+                    final isForced = forcedVisibleStarIds.contains(obj.id);
+                    if ((selectedObject == null || obj.id != selectedObject!.id) && !isForced) {
                         continue;
                     }
                 }
