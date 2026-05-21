@@ -189,6 +189,7 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> with SingleTicker
                                     constellationData: skyState.constellationData,
                                     constellationImages: skyState.constellationImages,
                                     starLookup: skyState.starLookup,
+                                    showConstellations: ref.watch(constellationLabelsProvider),
                                 ),
                             ),
                           ),
@@ -619,7 +620,7 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> with SingleTicker
             final brightness = 5.0 - (obj.magnitude * 0.8).clamp(0, 4.5);
             final visualRadius = isSun ? 24.0 : brightness.clamp(2.0, 8.0);
             
-            final tapThreshold = math.max(visualRadius * 2.0, 24.0);
+            final tapThreshold = math.max(visualRadius * 2.0, 16.0);
 
             if (distance <= tapThreshold && distance < closestDistance) {
                 closestDistance = distance;
@@ -628,7 +629,7 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> with SingleTicker
         }
         
         // Priority 2: Check for constellation line taps if no star/planet was tapped
-        if (tappedObject == null) {
+        if (tappedObject == null && ref.read(constellationLabelsProvider)) {
             double closestLineDistance = 30.0; // Tap radius for lines
             String? tappedConstellationId;
 
@@ -931,6 +932,7 @@ class _InteractiveSkyPainter extends CustomPainter {
         required this.constellationData,
         required this.constellationImages,
         required this.starLookup,
+        required this.showConstellations,
     });
 
     final List<CelestialObject> objects;
@@ -945,6 +947,7 @@ class _InteractiveSkyPainter extends CustomPainter {
     final Map<String, dynamic> constellationData;
     final Map<String, ui.Image> constellationImages;
     final Map<String, CelestialObject> starLookup;
+    final bool showConstellations;
 
     @override
     void paint(Canvas canvas, Size size) {
@@ -1001,7 +1004,7 @@ class _InteractiveSkyPainter extends CustomPainter {
         // Draw Constellations (Lines and Images)
         final Set<String> forcedVisibleStarIds = {};
         
-        if (deviceOrientation != null) {
+        if (showConstellations && deviceOrientation != null) {
             final Map<String, Offset?> projectedCache = {};
 
             Offset? getProjectedPos(CelestialObject star) {

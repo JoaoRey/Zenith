@@ -440,8 +440,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   children: [
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Constellation Labels', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                      subtitle: Text('Identify celestial patterns', style: TextStyle(color: Colors.white.withValues(alpha: 0.45))),
+                      title: const Text('Constellations', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                      subtitle: Text('Draw lines and artwork in the sky', style: TextStyle(color: Colors.white.withValues(alpha: 0.45))),
                       value: constellationLabels,
                       activeThumbColor: const Color(0xFF78DFFF),
                       onChanged: (value) => ref.read(constellationLabelsProvider.notifier).toggle(value),
