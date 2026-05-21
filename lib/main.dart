@@ -17,11 +17,11 @@ void main() async {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
     if (kDebugMode) {
-        // Android uses 10.0.2.2; iOS/Web use localhost
-        final host = kIsWeb || !Platform.isAndroid ? 'localhost' : '10.0.2.2';
-
-        FirebaseFirestore.instance.useFirestoreEmulator(host, 8080);
-        await FirebaseAuth.instance.useAuthEmulator(host, 9099);
+        // Uncomment the lines below to switch back to local emulators.
+        
+        // final host = kIsWeb || !Platform.isAndroid ? 'localhost' : '10.0.2.2';
+        // FirebaseFirestore.instance.useFirestoreEmulator(host, 8080);
+        // await FirebaseAuth.instance.useAuthEmulator(host, 9099);
     }
 
     runApp(const ProviderScope(child: MyApp()));

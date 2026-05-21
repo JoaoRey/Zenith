@@ -1,8 +1,10 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/zenith_snackbar.dart';
 import '../../domain/entities/celestial_object.dart';
 import '../../domain/entities/enums.dart';
 import '../models/celestial_object_ui.dart';
@@ -76,9 +78,7 @@ class CelestialObjectDetailScreen extends ConsumerWidget {
                                                           .toggleFavorite(object);
                                                     } catch (_) {
                                                       if (!context.mounted) return;
-                                                      ScaffoldMessenger.of(context).showSnackBar(
-                                                        const SnackBar(content: Text('Unable to update favorites right now.')),
-                                                      );
+                                                      showZenithSnackBar(context, 'Unable to update favorites right now.', type: SnackBarType.error);
                                                     }
                                                   },
                                             borderRadius: BorderRadius.circular(20),

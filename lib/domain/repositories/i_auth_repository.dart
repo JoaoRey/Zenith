@@ -28,5 +28,5 @@ abstract class IAuthRepository {
   Future<void> sendPasswordResetEmail(String email);
 
   /// Sign in using a Google account.
-  Future<AppUser> signInWithGoogle();
+  Future<AppUser?> signInWithGoogle();
 }

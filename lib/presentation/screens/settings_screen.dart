@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 
+import '../widgets/zenith_snackbar.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/entities/celestial_object.dart';
 import '../providers/auth_provider.dart';
@@ -279,12 +281,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           child: ElevatedButton.icon(
                             onPressed: () async {
                               try {
-                                await ref.read(authRepositoryProvider).signInWithGoogle();
-                                if (mounted) {
+                                final user = await ref.read(authRepositoryProvider).signInWithGoogle();
+                                if (user != null && mounted) {
                                   Navigator.of(context).popUntil((route) => route.isFirst);
                                 }
                               } catch (e) {
-                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+                                final message = e.toString().replaceAll('Exception: ', '');
+                                showZenithSnackBar(context, message, type: SnackBarType.error);
                               }
                             },
                             style: ElevatedButton.styleFrom(
