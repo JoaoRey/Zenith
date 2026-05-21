@@ -9,14 +9,28 @@ import '../../domain/services/i_motion_service.dart';
 class MotionServiceImpl implements IMotionService {
 
     MotionServiceImpl() {
-        // Set the sensor to update 60 times a second for buttery smooth 60fps AR
+        // Default to 60fps, will be updated when watchOrientation is called
         motionSensors.absoluteOrientationUpdateInterval = 
             Duration.microsecondsPerSecond ~/ 60;
     }
 
     @override
-    Stream<DeviceOrientation> watchOrientation() {
-        return motionSensors.absoluteOrientation.map((event) {
+    Stream<DeviceOrientation> watchOrientation({int fps = 60}) {
+        motionSensors.absoluteOrientationUpdateInterval = 
+            Duration.microsecondsPerSecond ~/ fps;
+
+        int lastEmit = 0;
+        final throttleMs = fps < 60 ? (1000 ~/ fps) : 0;
+
+        return motionSensors.absoluteOrientation.where((event) {
+            if (throttleMs == 0) return true;
+            final now = DateTime.now().millisecondsSinceEpoch;
+            if (now - lastEmit >= throttleMs) {
+                lastEmit = now;
+                return true;
+            }
+            return false;
+        }).map((event) {
             // Read the raw, shaking Native OS angles (in radians)
             double y = event.yaw;
             double p = event.pitch;

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
+import 'package:ntp/ntp.dart';
 
 import '../../data/repositories/astronomy_repository_impl.dart';
 import '../../data/services/location_service_impl.dart';
@@ -194,7 +195,14 @@ class SkyViewController extends Notifier<SkyViewState> {
             return;
         }
 
-        final currentNtpOffset = Duration.zero;
+        Duration currentNtpOffset = Duration.zero;
+        try {
+            final offsetMs = await NTP.getNtpOffset(localTime: DateTime.now())
+                .timeout(const Duration(seconds: 4));
+            currentNtpOffset = Duration(milliseconds: offsetMs);
+        } catch (_) {
+            debugPrint('NTP offset fetch failed.');
+        }
 
         state = state.copyWith(
             isLoading: false,

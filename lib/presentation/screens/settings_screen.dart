@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -5,6 +8,8 @@ import '../../domain/entities/app_user.dart';
 import '../../domain/entities/celestial_object.dart';
 import '../providers/auth_provider.dart';
 import '../providers/favorites_provider.dart';
+import '../providers/settings_provider.dart';
+import '../providers/sky_view_controller.dart';
 import 'favorites_screen.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
@@ -19,9 +24,37 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  bool _constellationLabels = true;
-  bool _nightMode = true;
-  bool _automaticLocation = true;
+  bool _isOnline = false;
+  late Timer _connectivityTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkConnectivity();
+    _connectivityTimer = Timer.periodic(const Duration(seconds: 3), (_) => _checkConnectivity());
+  }
+
+  Future<void> _checkConnectivity() async {
+    bool hasConnection = false;
+    try {
+      final result = await InternetAddress.lookup('example.com');
+      if (result.isNotEmpty && result[0].rawAddress.isNotEmpty) {
+        hasConnection = true;
+      }
+    } catch (_) {
+      hasConnection = false;
+    }
+    
+    if (mounted && _isOnline != hasConnection) {
+      setState(() => _isOnline = hasConnection);
+    }
+  }
+
+  @override
+  void dispose() {
+    _connectivityTimer.cancel();
+    super.dispose();
+  }
 
   Future<void> _signOut() async {
     final confirmed = await showDialog<bool>(
@@ -60,6 +93,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     final favoritesState = ref.watch(favoritesControllerProvider);
+    final skyViewState = ref.watch(skyViewControllerProvider);
+    final hapticFeedback = ref.watch(hapticFeedbackProvider);
+    final constellationLabels = ref.watch(constellationLabelsProvider);
+    final frameRate = ref.watch(frameRateProvider);
     final favoritesCount = favoritesState.value?.length ?? 0;
 
     return Scaffold(
@@ -298,28 +335,93 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const SizedBox(height: 18),
 
               _SectionCard(
-                title: 'Instrument alignment',
+                title: 'System Telemetry',
                 child: Column(
                   children: [
-                    const _FeatureBlock(
-                      title: 'Precision Calibration',
-                      description: 'Align your device sensors for more accurate constellation mapping.',
-                      icon: Icons.center_focus_strong,
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        skyViewState.isUsingFallbackLocation ? Icons.location_off : Icons.gps_fixed,
+                        color: skyViewState.isUsingFallbackLocation ? Colors.orange : const Color(0xFF78DFFF),
+                      ),
+                      title: const Text('Observer Location', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                      subtitle: Text(
+                        'Lat: ${skyViewState.userLat.toStringAsFixed(4)}°, Lon: ${skyViewState.userLon.toStringAsFixed(4)}°',
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.45)),
+                      ),
                     ),
-                    const SizedBox(height: 16),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.schedule, color: Color(0xFF78DFFF)),
+                      title: const Text('Time Synchronization', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                      subtitle: Text(
+                        'NTP Offset: ${skyViewState.ntpTimeOffset.inMilliseconds} ms',
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.45)),
+                      ),
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        !_isOnline ? Icons.cloud_off : Icons.cloud_done,
+                        color: !_isOnline ? Colors.orange : const Color(0xFF78DFFF),
+                      ),
+                      title: const Text('Network Status', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                      subtitle: Text(
+                        _isOnline ? 'Online & Connected' : 'Offline',
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.45)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              _SectionCard(
+                title: 'Performance',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Frame Rate', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 4),
+                    Text('Controls sensor polling speed and star density', style: TextStyle(color: Colors.white.withValues(alpha: 0.45), fontSize: 13)),
+                    const SizedBox(height: 12),
                     SizedBox(
                       width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: () {},
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF78DFFF),
-                          foregroundColor: const Color(0xFF071018),
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      child: SegmentedButton<int>(
+                        segments: const [
+                          ButtonSegment(value: 30, label: Text('30 FPS'), icon: Icon(Icons.battery_saver, size: 18)),
+                          ButtonSegment(value: 60, label: Text('60 FPS'), icon: Icon(Icons.speed, size: 18)),
+                        ],
+                        selected: {frameRate},
+                        onSelectionChanged: (value) => ref.read(frameRateProvider.notifier).set(value.first),
+                        style: ButtonStyle(
+                          backgroundColor: WidgetStateProperty.resolveWith((states) {
+                            if (states.contains(WidgetState.selected)) return const Color(0xFF78DFFF).withValues(alpha: 0.15);
+                            return Colors.white.withValues(alpha: 0.04);
+                          }),
+                          foregroundColor: WidgetStateProperty.resolveWith((states) {
+                            if (states.contains(WidgetState.selected)) return const Color(0xFF78DFFF);
+                            return Colors.white.withValues(alpha: 0.5);
+                          }),
+                          side: WidgetStateProperty.all(BorderSide(color: Colors.white.withValues(alpha: 0.1))),
+                          shape: WidgetStateProperty.all(RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                         ),
-                        icon: const Icon(Icons.explore),
-                        label: const Text('Calibrate Compass'),
                       ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              _SectionCard(
+                title: 'Interaction',
+                child: Column(
+                  children: [
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Haptic Feedback', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                      subtitle: Text('Subtle vibrations when interacting with objects', style: TextStyle(color: Colors.white.withValues(alpha: 0.45))),
+                      value: hapticFeedback,
+                      activeColor: const Color(0xFF78DFFF),
+                      onChanged: (value) => ref.read(hapticFeedbackProvider.notifier).toggle(value),
                     ),
                   ],
                 ),
@@ -333,35 +435,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Constellation Labels', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                       subtitle: Text('Identify celestial patterns', style: TextStyle(color: Colors.white.withValues(alpha: 0.45))),
-                      value: _constellationLabels,
-                      onChanged: (value) => setState(() => _constellationLabels = value),
+                      value: constellationLabels,
+                      activeColor: const Color(0xFF78DFFF),
+                      onChanged: (value) => ref.read(constellationLabelsProvider.notifier).toggle(value),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       'Dimmer stars appear automatically as you zoom in on the sky view.',
                       style: TextStyle(color: Colors.white.withValues(alpha: 0.45), fontSize: 13, height: 1.4),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 18),
-              _SectionCard(
-                title: 'Environment',
-                child: Column(
-                  children: [
-                    SwitchListTile.adaptive(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Night Mode', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                      subtitle: Text('Deep red tint for scotopic vision', style: TextStyle(color: Colors.white.withValues(alpha: 0.45))),
-                      value: _nightMode,
-                      onChanged: (value) => setState(() => _nightMode = value),
-                    ),
-                    SwitchListTile.adaptive(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Automatic Location', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                      subtitle: Text('Sync coordinates with GPS', style: TextStyle(color: Colors.white.withValues(alpha: 0.45))),
-                      value: _automaticLocation,
-                      onChanged: (value) => setState(() => _automaticLocation = value),
                     ),
                   ],
                 ),
@@ -386,25 +467,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const SizedBox(height: 18),
               ],
-
-              Container(
-                height: 90,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.03),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Container(
-                    margin: const EdgeInsets.all(14),
-                    height: 12,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      gradient: LinearGradient(colors: [Colors.white.withValues(alpha: 0.02), const Color(0xFF78DFFF).withValues(alpha: 0.14), Colors.white.withValues(alpha: 0.02)]),
-                    ),
-                  ),
-                ),
-              ),
             ],
           ),
         ),
@@ -470,43 +532,6 @@ class _SectionCard extends StatelessWidget {
           child,
         ],
       ),
-    );
-  }
-}
-
-class _FeatureBlock extends StatelessWidget {
-  const _FeatureBlock({required this.title, required this.description, required this.icon});
-
-  final String title;
-  final String description;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: const Color(0xFF78DFFF).withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Icon(icon, color: const Color(0xFF78DFFF)),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
-              Text(description, style: TextStyle(color: Colors.white.withValues(alpha: 0.55), height: 1.4)),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

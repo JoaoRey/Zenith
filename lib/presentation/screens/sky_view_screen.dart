@@ -9,6 +9,7 @@ import '../../domain/entities/device_orientation.dart';
 import '../../domain/entities/enums.dart';
 import '../../domain/usecases/calculate_sky_position.dart';
 import '../models/celestial_object_ui.dart';
+import '../providers/settings_provider.dart';
 import '../providers/sky_view_controller.dart';
 import 'celestial_object_detail_screen.dart';
 
@@ -23,6 +24,9 @@ class SkyViewScreen extends ConsumerStatefulWidget {
 
 class _SkyViewScreenState extends ConsumerState<SkyViewScreen> with SingleTickerProviderStateMixin {
   CelestialObject? _selectedObject;
+  
+  CelestialObject? _lastHapticObject;
+  DateTime _lastHapticTime = DateTime.now();
   
   bool _isArMode = true;
   double _manualYaw = 0.0;
@@ -76,6 +80,7 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> with SingleTicker
   @override
   Widget build(BuildContext context) {
     final skyState = ref.watch(skyViewControllerProvider);
+    final frameRate = ref.watch(frameRateProvider);
     final deviceOrientation = skyState.deviceOrientation;
     
     final effectiveOrientation = _isArMode 
@@ -86,7 +91,10 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> with SingleTicker
     
     // Dynamically reveal fainter stars as the user zooms in.
     // At 1x zoom: mag 6.0 (naked eye). At 20x zoom: ~21 (full catalog).
-    final dynamicMagnitudeLimit = (6.0 + 3.5 * (math.log(_zoomScale) / math.ln2)).clamp(1.0, 21.0);
+    // 30fps mode: mag 3.0 base, scales up to 6.0 max with zoom.
+    final dynamicMagnitudeLimit = frameRate <= 30 
+        ? (3.0 + 3.5 * (math.log(_zoomScale) / math.ln2)).clamp(1.0, 6.0)
+        : (6.0 + 3.5 * (math.log(_zoomScale) / math.ln2)).clamp(1.0, 21.0);
 
     return Scaffold(
       body: Container(
@@ -114,7 +122,9 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> with SingleTicker
                       onScaleStart: (details) {
                         _inertiaController.stop();
                         if (_isArMode) {
-                          HapticFeedback.mediumImpact();
+                          if (ref.read(hapticFeedbackProvider)) {
+                            HapticFeedback.mediumImpact();
+                          }
                           setState(() {
                             _isArMode = false;
                             _manualYaw = deviceOrientation?.yaw ?? 0.0;
@@ -134,8 +144,11 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> with SingleTicker
                           _manualPitch += details.focalPointDelta.dy * 0.2 / _zoomScale;
                           _manualPitch = _manualPitch.clamp(-89.9, 89.9);
                           
-                          _zoomScale = (_baseZoom * details.scale).clamp(0.5, 20.0);
+                          final maxZoom = frameRate <= 30 ? 5.0 : 20.0;
+                          _zoomScale = (_baseZoom * details.scale).clamp(0.5, maxZoom);
                         });
+                        
+                        _checkCenterHaptic(paintSize, effectiveOrientation, dynamicFov);
                       },
                       onScaleEnd: (details) {
                         final velocity = details.velocity.pixelsPerSecond;
@@ -211,7 +224,9 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> with SingleTicker
                         right: 16,
                         child: GestureDetector(
                             onTap: () {
-                            if (!_isArMode) HapticFeedback.lightImpact();
+                            if (!_isArMode && ref.read(hapticFeedbackProvider)) {
+                                HapticFeedback.lightImpact();
+                            }
                             setState(() {
                                 _isArMode = true;
                                 _zoomScale = 1.0;
@@ -608,11 +623,65 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> with SingleTicker
                 // Toggle off if tapping the already selected object
                 setState(() => _selectedObject = null);
             } else {
+                if (ref.read(hapticFeedbackProvider)) {
+                    HapticFeedback.selectionClick();
+                }
                 setState(() => _selectedObject = tappedObject);
             }
         } else {
             if (_selectedObject != null) setState(() => _selectedObject = null);
         }
+    }
+
+    void _checkCenterHaptic(Size paintSize, DeviceOrientation effectiveOrientation, double fov) {
+        if (!ref.read(hapticFeedbackProvider)) return;
+
+        final now = DateTime.now();
+        if (now.difference(_lastHapticTime).inMilliseconds < 100) return;
+
+        final skyState = ref.read(skyViewControllerProvider);
+        if (skyState.skyObjects.isEmpty) return;
+
+        final trueNtpTime = now.toUtc().add(skyState.ntpTimeOffset);
+        final useCase = CalculateSkyPositionUseCase();
+        final center = Offset(paintSize.width / 2, paintSize.height / 2);
+
+        // Only check major objects to avoid lagging during pan
+        for (final obj in skyState.skyObjects) {
+            if (obj.type == ObjectType.star && obj.magnitude > 2.0) continue;
+
+            final localPos = useCase.execute(
+                rightAscension: obj.rightAscension,
+                declination: obj.declination,
+                latitude: skyState.userLat,
+                longitude: skyState.userLon,
+                utcTime: trueNtpTime,
+            );
+
+            final screenPos = SkyProjection.project(
+                localPos.azimuth,
+                localPos.altitude,
+                effectiveOrientation,
+                paintSize,
+                fov,
+            );
+
+            if (screenPos == null) continue;
+
+            final distance = (screenPos - center).distance;
+            // 20 pixels threshold for snapping
+            if (distance < 20.0) {
+                if (_lastHapticObject?.id != obj.id) {
+                    HapticFeedback.selectionClick();
+                    _lastHapticObject = obj;
+                    _lastHapticTime = now;
+                }
+                return;
+            }
+        }
+        
+        // If we made it here, no major object is in the center
+        _lastHapticObject = null;
     }
 
     void _openDetail(BuildContext context, CelestialObject object) {
