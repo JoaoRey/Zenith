@@ -1,6 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart' hide DeviceOrientation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
@@ -28,6 +32,9 @@ class SkyViewState {
         required this.userLon,
         required this.ntpTimeOffset,
         required this.magnitudeLimit,
+        required this.constellationData,
+        required this.constellationImages,
+        required this.starLookup,
     });
 
     final bool isLoading;
@@ -41,6 +48,9 @@ class SkyViewState {
     final double userLon;
     final Duration ntpTimeOffset;
     final double magnitudeLimit;
+    final Map<String, dynamic> constellationData;
+    final Map<String, ui.Image> constellationImages;
+    final Map<String, CelestialObject> starLookup;
 
     static const _unset = Object();
 
@@ -56,6 +66,9 @@ class SkyViewState {
         double? userLon,
         Duration? ntpTimeOffset,
         double? magnitudeLimit,
+        Map<String, dynamic>? constellationData,
+        Map<String, ui.Image>? constellationImages,
+        Map<String, CelestialObject>? starLookup,
     }) {
         return SkyViewState(
             isLoading: isLoading ?? this.isLoading,
@@ -75,6 +88,9 @@ class SkyViewState {
             userLon: userLon ?? this.userLon,
             ntpTimeOffset: ntpTimeOffset ?? this.ntpTimeOffset,
             magnitudeLimit: magnitudeLimit ?? this.magnitudeLimit,
+            constellationData: constellationData ?? this.constellationData,
+            constellationImages: constellationImages ?? this.constellationImages,
+            starLookup: starLookup ?? this.starLookup,
         );
     }
 
@@ -91,6 +107,9 @@ class SkyViewState {
             userLon: -8.5980, // FEUP Default
             ntpTimeOffset: Duration.zero,
             magnitudeLimit: 6.0,
+            constellationData: {},
+            constellationImages: {},
+            starLookup: {},
         );
     }
 }
@@ -204,6 +223,29 @@ class SkyViewController extends Notifier<SkyViewState> {
             debugPrint('NTP offset fetch failed.');
         }
 
+        // Load constellation data and images
+        Map<String, dynamic> loadedConstellationData = {};
+        Map<String, ui.Image> loadedImages = {};
+        
+        try {
+            final jsonString = await rootBundle.loadString('assets/constellation_data.json');
+            loadedConstellationData = jsonDecode(jsonString) as Map<String, dynamic>;
+            
+            for (final conData in loadedConstellationData.values) {
+                final imageNode = conData['image'];
+                if (imageNode != null) {
+                    final filePath = imageNode['file'] as String;
+                    if (!loadedImages.containsKey(filePath)) {
+                        final bytes = await rootBundle.load('assets/$filePath');
+                        final image = await decodeImageFromList(bytes.buffer.asUint8List());
+                        loadedImages[filePath] = image;
+                    }
+                }
+            }
+        } catch (e) {
+            debugPrint('Failed to load constellation data: $e');
+        }
+
         state = state.copyWith(
             isLoading: false,
             skyObjects: objects,
@@ -214,6 +256,9 @@ class SkyViewController extends Notifier<SkyViewState> {
             userLat: location.latitude,
             userLon: location.longitude,
             ntpTimeOffset: currentNtpOffset,
+            constellationData: loadedConstellationData,
+            constellationImages: loadedImages,
+            starLookup: { for (var obj in objects) obj.id: obj },
         );
     }
 
