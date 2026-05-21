@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/entities/celestial_object.dart';
 import '../models/celestial_object_ui.dart';
 import '../providers/favorites_provider.dart';
+import 'celestial_object_detail_screen.dart';
 
 class FavoritesScreen extends ConsumerStatefulWidget {
   const FavoritesScreen({super.key, required this.onSelectObject});
@@ -91,8 +92,17 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                         return _FavoriteTile(
                           object: object,
                           onTap: () {
-                            widget.onSelectObject(object);
-                            Navigator.of(context).pop();
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => CelestialObjectDetailScreen(
+                                  object: object,
+                                  onSelectObject: (obj) {
+                                    widget.onSelectObject(obj);
+                                    Navigator.of(context).pop(); // Close favorites list
+                                  },
+                                ),
+                              ),
+                            );
                           },
                         );
                       },
