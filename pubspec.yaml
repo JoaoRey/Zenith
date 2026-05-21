@@ -78,8 +78,10 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/stars.json
     - .env
+    - assets/stars.json
+    - assets/constellation_data.json
+    - assets/illustrations/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
