@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:ntp/ntp.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../widgets/zenith_snackbar.dart';
 import '../../domain/entities/app_user.dart';
@@ -28,12 +30,57 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _isOnline = false;
   late Timer _connectivityTimer;
+  
+  double _userLat = 41.1784; // Fallback FEUP
+  double _userLon = -8.5980;
+  bool _isUsingFallbackLocation = true;
+  Duration _ntpTimeOffset = Duration.zero;
+  bool _isLoadingTelemetry = true;
 
   @override
   void initState() {
     super.initState();
     _checkConnectivity();
     _connectivityTimer = Timer.periodic(const Duration(seconds: 3), (_) => _checkConnectivity());
+    _fetchTelemetry();
+  }
+
+  Future<void> _fetchTelemetry() async {
+    Duration ntpOffset = Duration.zero;
+    try {
+      ntpOffset = Duration(milliseconds: await NTP.getNtpOffset(
+        localTime: DateTime.now(),
+        lookUpAddress: 'time.google.com',
+      ));
+    } catch (_) {}
+
+    double lat = 41.1784;
+    double lon = -8.5980;
+    bool usingFallback = true;
+    try {
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (serviceEnabled) {
+        LocationPermission permission = await Geolocator.checkPermission();
+        if (permission != LocationPermission.denied && permission != LocationPermission.deniedForever) {
+          Position position = await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(accuracy: LocationAccuracy.low, timeLimit: Duration(seconds: 5))
+          );
+          lat = position.latitude;
+          lon = position.longitude;
+          usingFallback = false;
+        }
+      }
+    } catch (_) {}
+
+    if (mounted) {
+      setState(() {
+        _userLat = lat;
+        _userLon = lon;
+        _isUsingFallbackLocation = usingFallback;
+        _ntpTimeOffset = ntpOffset;
+        _isLoadingTelemetry = false;
+      });
+    }
   }
 
   Future<void> _checkConnectivity() async {
@@ -96,7 +143,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     final favoritesState = ref.watch(favoritesControllerProvider);
-    final skyViewState = ref.watch(skyViewControllerProvider);
     final hapticFeedback = ref.watch(hapticFeedbackProvider);
     final constellationLabels = ref.watch(constellationLabelsProvider);
     final frameRate = ref.watch(frameRateProvider);
@@ -341,19 +387,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               const SizedBox(height: 18),
 
+
               _SectionCard(
                 title: 'System Telemetry',
-                child: Column(
+                child: _isLoadingTelemetry
+                  ? const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator(color: Color(0xFF78DFFF), strokeWidth: 2)))
+                  : Column(
                   children: [
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(
-                        skyViewState.isUsingFallbackLocation ? Icons.location_off : Icons.gps_fixed,
-                        color: skyViewState.isUsingFallbackLocation ? Colors.orange : const Color(0xFF78DFFF),
+                        _isUsingFallbackLocation ? Icons.location_off : Icons.gps_fixed,
+                        color: _isUsingFallbackLocation ? Colors.orange : const Color(0xFF78DFFF),
                       ),
                       title: const Text('Observer Location', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                       subtitle: Text(
-                        'Lat: ${skyViewState.userLat.toStringAsFixed(4)}°, Lon: ${skyViewState.userLon.toStringAsFixed(4)}°',
+                        'Lat: ${_userLat.toStringAsFixed(4)}°, Lon: ${_userLon.toStringAsFixed(4)}°',
                         style: TextStyle(color: Colors.white.withValues(alpha: 0.45)),
                       ),
                     ),
@@ -362,7 +411,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       leading: const Icon(Icons.schedule, color: Color(0xFF78DFFF)),
                       title: const Text('Time Synchronization', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                       subtitle: Text(
-                        'NTP Offset: ${skyViewState.ntpTimeOffset.inMilliseconds} ms',
+                        'NTP Offset: ${_ntpTimeOffset.inMilliseconds} ms',
                         style: TextStyle(color: Colors.white.withValues(alpha: 0.45)),
                       ),
                     ),
@@ -382,6 +431,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 18),
+
               _SectionCard(
                 title: 'Performance',
                 child: Column(

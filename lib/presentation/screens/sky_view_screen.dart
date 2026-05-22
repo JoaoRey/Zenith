@@ -23,7 +23,7 @@ class SkyViewScreen extends ConsumerStatefulWidget {
   ConsumerState<SkyViewScreen> createState() => _SkyViewScreenState();
 }
 
-class _SkyViewScreenState extends ConsumerState<SkyViewScreen> with SingleTickerProviderStateMixin {
+class _SkyViewScreenState extends ConsumerState<SkyViewScreen> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   CelestialObject? _selectedObject;
   
   CelestialObject? _lastHapticObject;
@@ -45,6 +45,7 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> with SingleTicker
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _selectedObject = widget.initialSelection;
     
     _inertiaController = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));
@@ -67,8 +68,19 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> with SingleTicker
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _inertiaController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      final skyState = ref.read(skyViewControllerProvider);
+      if (skyState.isUsingFallbackLocation && (skyState.canOpenLocationSettings || skyState.locationStatusMessage?.toLowerCase().contains('denied') == true)) {
+        ref.read(skyViewControllerProvider.notifier).retryLocationLookup();
+      }
+    }
   }
 
   @override
@@ -513,7 +525,7 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> with SingleTicker
                                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                             ),
                                         ),
-                                        if (skyState.isLocationTimedOut)
+                                        if (skyState.isLocationTimedOut || (!skyState.canOpenLocationSettings && skyState.locationStatusMessage?.toLowerCase().contains('denied') == true))
                                         TextButton.icon(
                                             onPressed: () => ref
                                                 .read(skyViewControllerProvider.notifier)
