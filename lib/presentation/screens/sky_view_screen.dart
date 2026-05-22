@@ -35,6 +35,9 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> with SingleTicker
   double _baseZoom = 1.0;
   double _zoomScale = 1.0;
 
+  // Persistent fade state for constellation images (survives across frames)
+  final Map<String, double> _constellationFadeState = {};
+
   late AnimationController _inertiaController;
   Animation<Offset>? _inertiaAnimation;
   Offset _lastInertiaOffset = Offset.zero;
@@ -190,6 +193,7 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> with SingleTicker
                                     constellationImages: skyState.constellationImages,
                                     starLookup: skyState.starLookup,
                                     showConstellations: ref.watch(constellationLabelsProvider),
+                                    constellationFadeState: _constellationFadeState,
                                 ),
                             ),
                           ),
@@ -933,6 +937,7 @@ class _InteractiveSkyPainter extends CustomPainter {
         required this.constellationImages,
         required this.starLookup,
         required this.showConstellations,
+        required this.constellationFadeState,
     });
 
     final List<CelestialObject> objects;
@@ -948,6 +953,7 @@ class _InteractiveSkyPainter extends CustomPainter {
     final Map<String, ui.Image> constellationImages;
     final Map<String, CelestialObject> starLookup;
     final bool showConstellations;
+    final Map<String, double> constellationFadeState;
 
     @override
     void paint(Canvas canvas, Size size) {
@@ -1006,19 +1012,25 @@ class _InteractiveSkyPainter extends CustomPainter {
         
         if (showConstellations && deviceOrientation != null) {
             final Map<String, Offset?> projectedCache = {};
+            // Reuse a single instance instead of allocating per call
+            final _skyPosCalc = CalculateSkyPositionUseCase();
+            
+            // Wider frustum margin for constellations (3x FOV)
+            final double constellationDecMargin = dynamicFov * 3.0 * deg2rad;
 
             Offset? getProjectedPos(CelestialObject star) {
                 if (projectedCache.containsKey(star.id)) {
                     return projectedCache[star.id];
                 }
                 
-                // Fast Frustum Culling
-                if ((star.declination * deg2rad - camDecRad).abs() > fovDecMargin) {
+                // Wide frustum culling — still reject stars on the opposite
+                // side of the sky but keep anything within 3x FOV.
+                if ((star.declination * deg2rad - camDecRad).abs() > constellationDecMargin) {
                     projectedCache[star.id] = null;
                     return null;
                 }
 
-                final localPos = CalculateSkyPositionUseCase().execute(
+                final localPos = _skyPosCalc.execute(
                     rightAscension: star.rightAscension,
                     declination: star.declination,
                     latitude: userLat,
@@ -1034,14 +1046,30 @@ class _InteractiveSkyPainter extends CustomPainter {
                 projectedCache[star.id] = screenPos;
                 return screenPos;
             }
-            
-            bool isOnScreen(Offset pos) {
-                const margin = 200.0;
-                return pos.dx >= -margin && pos.dx <= size.width + margin &&
-                       pos.dy >= -margin && pos.dy <= size.height + margin;
-            }
 
-            // Find the 3 constellations closest to the center of the screen
+            // ============================================================
+            // Use angular distance on the celestial sphere to skip
+            // constellations far from the camera BEFORE projecting
+            // any of their stars
+            // ============================================================
+            
+            // Camera direction in RA/Dec (approximate, for pre-filtering only)
+            final double camAzForRA = (deviceOrientation?.yaw ?? 0.0) * deg2rad;
+            final double camAltForDec = (deviceOrientation?.pitch ?? 0.0) * deg2rad;
+            // Reverse the Az/Alt → Dec transform to get approximate camera Dec
+            final double camDecApprox = math.asin(
+                (math.sin(camAltForDec) * sinLat + math.cos(camAltForDec) * cosLat * math.cos(camAzForRA)).clamp(-1.0, 1.0)
+            );
+            // Approximate camera RA from LST and hour angle
+            final double camHAapprox = math.atan2(
+                -math.cos(camAltForDec) * math.sin(camAzForRA),
+                math.sin(camAltForDec) * cosLat - math.cos(camAltForDec) * sinLat * math.cos(camAzForRA),
+            );
+            final double camRAapprox = lstRad - camHAapprox;
+            
+            // Angular radius to consider (generous: FOV diagonal * 2)
+            final double preFilterRadius = dynamicFov * 2.5 * deg2rad;
+            
             final List<MapEntry<String, double>> constellationDistances = [];
             final screenCenter = Offset(size.width / 2, size.height / 2);
 
@@ -1050,67 +1078,133 @@ class _InteractiveSkyPainter extends CustomPainter {
                 final conDataMap = con.value;
                 
                 final lines = conDataMap['lines'] as List?;
-                if (lines != null && lines.isNotEmpty) {
-                    double minStarDist = double.infinity;
-                    
-                    for (final line in lines) {
-                        for (int i = 0; i < 2; i++) {
-                            final star = starLookup[line[i]];
-                            if (star != null) {
-                                final pos = getProjectedPos(star);
-                                if (pos != null) {
-                                    final dist = (pos - screenCenter).distance;
-                                    if (dist < minStarDist) {
-                                        minStarDist = dist;
-                                    }
-                                }
+                if (lines == null || lines.isEmpty) continue;
+                
+                // Compute a cheap centroid from the first few stars' RA/Dec
+                double sumRA = 0, sumDec = 0;
+                int count = 0;
+                // Only sample up to 4 stars for the centroid (enough for rough position)
+                final sampleLimit = math.min(lines.length, 4);
+                for (int li = 0; li < sampleLimit; li++) {
+                    final star = starLookup[lines[li][0]];
+                    if (star != null) {
+                        sumRA += star.rightAscension * deg2rad;
+                        sumDec += star.declination * deg2rad;
+                        count++;
+                    }
+                }
+                if (count == 0) continue;
+                
+                final centroidRA = sumRA / count;
+                final centroidDec = sumDec / count;
+                
+                // Great-circle angular distance (Vincenty-like, cheap)
+                final dRA = centroidRA - camRAapprox;
+                final sinDec1 = math.sin(camDecApprox);
+                final cosDec1 = math.cos(camDecApprox);
+                final sinDec2 = math.sin(centroidDec);
+                final cosDec2 = math.cos(centroidDec);
+                final angDist = math.acos(
+                    (sinDec1 * sinDec2 + cosDec1 * cosDec2 * math.cos(dRA)).clamp(-1.0, 1.0)
+                );
+                
+                // Skip constellations that are definitely not visible
+                if (angDist > preFilterRadius) continue;
+                
+                // This constellation is a candidate — now project ONE star to get a screen distance
+                double minStarDist = double.infinity;
+                // Only check the first star of the first few lines for distance sorting
+                final distSampleLimit = math.min(lines.length, 3);
+                for (int li = 0; li < distSampleLimit; li++) {
+                    final star = starLookup[lines[li][0]];
+                    if (star != null) {
+                        final pos = getProjectedPos(star);
+                        if (pos != null) {
+                            final dist = (pos - screenCenter).distance;
+                            if (dist < minStarDist) {
+                                minStarDist = dist;
                             }
+                            break; // one good sample is enough for sorting
                         }
                     }
-                    
-                    if (minStarDist != double.infinity) {
-                        constellationDistances.add(MapEntry(conId, minStarDist));
-                    }
+                }
+                
+                if (minStarDist != double.infinity) {
+                    constellationDistances.add(MapEntry(conId, minStarDist));
                 }
             }
 
             constellationDistances.sort((a, b) => a.value.compareTo(b.value));
             
-            final maxDist = math.max(size.width, size.height) * 0.7;
-            final fadeStartDist = math.max(size.width, size.height) * 0.15;
+            final maxDist = math.max(size.width, size.height) * 1.2;
+            final fadeStartDist = math.max(size.width, size.height) * 0.05;
             
-            // Draw any constellation that is within the visibility radius.
-            // By not restricting to top N, we prevent abrupt "popping" when ranks change.
+            // Cap to 5 nearest constellations to prevent GPU overdraw
             final visibleConstellations = constellationDistances
                 .where((e) => e.value <= maxDist)
+                .take(5)
                 .toList();
-
-            for (final conDist in visibleConstellations) {
-                final centralConstellationId = conDist.key;
-                final dist = conDist.value;
-                
-                final conDataMap = constellationData[centralConstellationId];
-                if (conDataMap == null) continue;
-                
-                // Check if the constellation itself is selected
-                bool isSelectedConstellation = selectedObject?.id == centralConstellationId;
-                
-                // Mathematically smooth ease-out (Smoothstep)
-                double alphaMultiplier = 1.0;
+            
+            // Collect visible IDs and their distances for target alpha calculation
+            final Map<String, double> visibleDistMap = { for (final e in visibleConstellations) e.key: e.value };
+            
+            const double lerpSpeed = 0.08; // ~0.5s fade at 60fps
+            
+            // Build the combined draw list: visible constellations + still-fading-out ones
+            final Map<String, double> drawTargets = {}; // constellationId → targetAlpha
+            
+            // Visible constellations get their distance-based target
+            for (final entry in visibleConstellations) {
+                final dist = entry.value;
+                double targetAlpha = 1.0;
                 if (dist > fadeStartDist) {
                     double t = (dist - fadeStartDist) / (maxDist - fadeStartDist);
                     t = t.clamp(0.0, 1.0);
-                    // Smoothstep easing formula: 3t^2 - 2t^3
                     double smoothT = t * t * (3.0 - 2.0 * t);
-                    alphaMultiplier = 1.0 - smoothT;
+                    targetAlpha = 1.0 - smoothT;
                 }
+                drawTargets[entry.key] = targetAlpha;
+            }
+            
+            // Constellations that were visible last frame but aren't anymore → fade to 0
+            for (final key in constellationFadeState.keys.toList()) {
+                if (!drawTargets.containsKey(key)) {
+                    drawTargets[key] = 0.0; // target is zero (fade out)
+                }
+            }
+            
+            // Selected constellation should ALWAYS stay visible at full brightness
+            if (selectedObject != null && selectedObject!.type == ObjectType.constellation) {
+                drawTargets[selectedObject!.id] = 1.0;
+            }
+
+            for (final entry in drawTargets.entries) {
+                final constellationId = entry.key;
+                final targetAlpha = entry.value;
                 
-                // Boost brightness if selected
-                final double baseImgAlpha = isSelectedConstellation ? 0.35 : 0.15;
-                final double baseLineAlpha = isSelectedConstellation ? 0.45 : 0.15;
+                // Temporal lerp: smoothly approach the target over multiple frames
+                final double currentFade = constellationFadeState[constellationId] ?? 0.0;
+                final double newFade = currentFade + (targetAlpha - currentFade) * lerpSpeed;
                 
-                final currentImgAlpha = baseImgAlpha * alphaMultiplier;
-                final currentLineAlpha = baseLineAlpha * alphaMultiplier;
+                // Clean up fully faded constellations
+                if (newFade < 0.003) {
+                    constellationFadeState.remove(constellationId);
+                    continue;
+                }
+                constellationFadeState[constellationId] = newFade;
+                
+                final conDataMap = constellationData[constellationId];
+                if (conDataMap == null) continue;
+                
+                // Check if the constellation itself is selected
+                bool isSelectedConstellation = selectedObject?.id == constellationId;
+                
+                // Increased base brightness; selected is proportionally brighter
+                final double baseImgAlpha = isSelectedConstellation ? 0.40 : 0.25;
+                final double baseLineAlpha = isSelectedConstellation ? 0.50 : 0.30;
+                
+                final currentImgAlpha = baseImgAlpha * newFade;
+                final currentLineAlpha = baseLineAlpha * newFade;
                 
                 // If opacity is practically zero, skip drawing entirely to save performance
                 if (currentImgAlpha < 0.005) continue;
@@ -1143,31 +1237,29 @@ class _InteractiveSkyPainter extends CustomPainter {
                                 final screenPos2 = getProjectedPos(star2);
 
                                 if (screenPos1 != null && screenPos2 != null) {
-                                    if (isOnScreen(screenPos1) || isOnScreen(screenPos2)) {
-                                        final anchor1Pos = Offset((anchor1['pos'][0] as num).toDouble(), (anchor1['pos'][1] as num).toDouble());
-                                        final anchor2Pos = Offset((anchor2['pos'][0] as num).toDouble(), (anchor2['pos'][1] as num).toDouble());
+                                    final anchor1Pos = Offset((anchor1['pos'][0] as num).toDouble(), (anchor1['pos'][1] as num).toDouble());
+                                    final anchor2Pos = Offset((anchor2['pos'][0] as num).toDouble(), (anchor2['pos'][1] as num).toDouble());
 
-                                        final imgDist = (anchor2Pos - anchor1Pos).distance;
-                                        final screenDist = (screenPos2 - screenPos1).distance;
+                                    final imgDist = (anchor2Pos - anchor1Pos).distance;
+                                    final screenDist = (screenPos2 - screenPos1).distance;
 
-                                        if (imgDist > 0) {
-                                            final scale = screenDist / imgDist;
+                                    if (imgDist > 0) {
+                                        final scale = screenDist / imgDist;
+                                        
+                                        // Safety cap on scale to prevent massive offscreen rendering
+                                        if (scale > 0.0 && scale < 15.0) {
+                                            final imgAngle = math.atan2(anchor2Pos.dy - anchor1Pos.dy, anchor2Pos.dx - anchor1Pos.dx);
+                                            final screenAngle = math.atan2(screenPos2.dy - screenPos1.dy, screenPos2.dx - screenPos1.dx);
+                                            final rotation = screenAngle - imgAngle;
+
+                                            canvas.save();
+                                            canvas.translate(screenPos1.dx, screenPos1.dy);
+                                            canvas.rotate(rotation);
+                                            canvas.scale(scale);
+                                            canvas.translate(-anchor1Pos.dx, -anchor1Pos.dy);
                                             
-                                            // Safety cap on scale to prevent massive offscreen rendering
-                                            if (scale > 0.0 && scale < 10.0) {
-                                                final imgAngle = math.atan2(anchor2Pos.dy - anchor1Pos.dy, anchor2Pos.dx - anchor1Pos.dx);
-                                                final screenAngle = math.atan2(screenPos2.dy - screenPos1.dy, screenPos2.dx - screenPos1.dx);
-                                                final rotation = screenAngle - imgAngle;
-
-                                                canvas.save();
-                                                canvas.translate(screenPos1.dx, screenPos1.dy);
-                                                canvas.rotate(rotation);
-                                                canvas.scale(scale);
-                                                canvas.translate(-anchor1Pos.dx, -anchor1Pos.dy);
-                                                
-                                                canvas.drawImage(img, Offset.zero, imgPaint);
-                                                canvas.restore();
-                                            }
+                                            canvas.drawImage(img, Offset.zero, imgPaint);
+                                            canvas.restore();
                                         }
                                     }
                                 }
@@ -1190,9 +1282,7 @@ class _InteractiveSkyPainter extends CustomPainter {
                             final screenPos2 = getProjectedPos(star2);
 
                             if (screenPos1 != null && screenPos2 != null) {
-                                if (isOnScreen(screenPos1) || isOnScreen(screenPos2)) {
-                                    canvas.drawLine(screenPos1, screenPos2, linePaint);
-                                }
+                                canvas.drawLine(screenPos1, screenPos2, linePaint);
                             }
                         }
                     }
