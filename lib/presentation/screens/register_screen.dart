@@ -75,22 +75,39 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
         ),
         _nebulaGlow(top: -100, left: -80, color: const Color(0xFF6C63FF)),
         _nebulaGlow(bottom: -100, right: -60, color: const Color(0xFF78DFFF)),
-        SafeArea(child: Center(child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 28),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            const SizedBox(height: 30),
-            _logo(),
-            const SizedBox(height: 14),
-            const Text('Zenith', style: TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.w300, fontStyle: FontStyle.italic, letterSpacing: 4)),
-            const SizedBox(height: 6),
-            Text('JOIN THE STARGAZERS', style: TextStyle(color: Colors.white.withValues(alpha: 0.35), fontSize: 11, letterSpacing: 4, fontWeight: FontWeight.w500)),
-            const SizedBox(height: 36),
-            _formCard(),
-            const SizedBox(height: 24),
-            _loginLink(),
-            const SizedBox(height: 40),
-          ]),
-        ))),
+        SafeArea(
+          child: Stack(
+            children: [
+              Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    const SizedBox(height: 30),
+                    _logo(),
+                    const SizedBox(height: 14),
+                    const Text('Zenith', style: TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.w300, fontStyle: FontStyle.italic, letterSpacing: 4)),
+                    const SizedBox(height: 6),
+                    Text('JOIN THE STARGAZERS', style: TextStyle(color: Colors.white.withValues(alpha: 0.35), fontSize: 11, letterSpacing: 4, fontWeight: FontWeight.w500)),
+                    const SizedBox(height: 36),
+                    _formCard(),
+                    const SizedBox(height: 24),
+                    _loginLink(),
+                    const SizedBox(height: 40),
+                  ]),
+                ),
+              ),
+              Positioned(
+                top: 10,
+                left: 10,
+                child: IconButton(
+                  icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 20),
+                  onPressed: () => Navigator.of(context).pop(),
+                  splashRadius: 24,
+                ),
+              ),
+            ],
+          ),
+        ),
       ]),
     );
   }
@@ -102,11 +119,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
   }
 
   Widget _logo() {
-    return Container(width: 80, height: 80,
+    return Container(width: 90, height: 90,
       decoration: BoxDecoration(shape: BoxShape.circle,
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF6C63FF), Color(0xFF78DFFF)]),
-        boxShadow: [BoxShadow(color: const Color(0xFF6C63FF).withValues(alpha: 0.3), blurRadius: 28, spreadRadius: 2)]),
-      child: const Icon(Icons.person_add_outlined, color: Color(0xFF060B15), size: 38));
+        boxShadow: [BoxShadow(color: const Color(0xFF6C63FF).withValues(alpha: 0.25), blurRadius: 32, spreadRadius: 4)]),
+      child: ClipOval(child: Image.asset('assets/icon/app_icon.png', fit: BoxFit.cover)));
   }
 
   Widget _formCard() {
