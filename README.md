@@ -16,7 +16,7 @@ Zenith relies on high-quality, open-source astronomical datasets and libraries:
 * **Stellarium Skycultures:** Constellation artwork and mapping data are sourced from the [Stellarium Skycultures Repository](https://github.com/Stellarium/stellarium-skycultures). Depending on the specific sky culture, these images and data are typically licensed under Creative Commons (CC BY-SA 4.0) or GNU GPL.
 * **HYG Database:** The core stellar catalog used for projecting star positions, magnitudes, and classifications is the [HYG Database v4.2 (2025)](https://www.astronexus.com/projects/hyg), released under the Creative Commons Attribution-ShareAlike license.
 * **Astronomia (VSOP87):** Planetary positions and orbital mechanics are dynamically calculated in real-time using the high-precision VSOP87 engine via the open-source Dart `astronomy` library.
-* **NASA APOD API:** Daily astronomical imagery is fetched via the public domain [NASA APOD API](https://apod.nasa.gov/apod/astropix.html).
+* **NASA APOD API:** Daily astronomical imagery is fetched via the public domain [NASA APOD API](https://api.nasa.gov/planetary/apod) (requires an [API key](https://api.nasa.gov/?#signUp)). Images can be viewed on the official [APOD website](https://apod.nasa.gov/apod/astropix.html).
 
 ## Development & Setup
 
