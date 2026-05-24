@@ -39,21 +39,20 @@ jobs:
 
       - name: Build iOS App (Unsigned)
         continue-on-error: true
-        # Changing 'ios' to 'ipa' forces the Mac to fully assemble the Flutter engine
-        run: flutter build ipa --debug --no-codesign
+        run: flutter build ios --debug --no-codesign
 
       - name: Package into IPA
         run: |
-          # Grab the fully assembled app EXPLICITLY from the new archive
-          APP_PATH="build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app"
-          echo "Found app at: $APP_PATH"
+          # Explicitly target the final, fully assembled Debug app folder
+          APP_PATH="build/ios/Debug-iphoneos/Runner.app"
+          echo "Packaging app from: $APP_PATH"
 
-          # Create the Payload folder and move the app inside
+          # Create the Payload folder and move the finished app inside
           mkdir -p Payload
-          cp -R "$APP_PATH" Payload/
+          mv "$APP_PATH" Payload/
           
-          # Zip it using -X to strip Mac metadata that confuses AltStore, and -y for symlinks
-          zip -qq -r -y -X zenith.ipa Payload
+          # Use Apple's native ditto command to flawlessly package the IPA
+          ditto -c -k --keepParent Payload zenith.ipa
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
