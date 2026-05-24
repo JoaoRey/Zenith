@@ -68,11 +68,20 @@ jobs:
           mkdir -p Payload
           cp -rp "$APP_PATH" Payload/
           
-          # THE SILVER BULLET: Use ldid to pseudo-sign the app and its frameworks.
-          # This injects the exact headers AltStore needs to parse the file correctly.
-          echo "Applying pseudo-signatures..."
-          find Payload/Runner.app/Frameworks -name "*.framework" -exec ldid -S {} \; 2>/dev/null || true
-          ldid -S Payload/Runner.app
+          # Point ldid explicitly at the executable FILES, not the folders.
+          echo "Applying pseudo-signatures directly to binaries..."
+          
+          # 1. Sign all framework binaries
+          find Payload/Runner.app/Frameworks -type d -name "*.framework" 2>/dev/null | while read fw; do
+              # Extract the binary name from the framework folder name (e.g., "Flutter" from "Flutter.framework")
+              binary=$(basename "$fw" .framework)
+              if [ -f "$fw/$binary" ]; then
+                  ldid -S "$fw/$binary" || true
+              fi
+          done
+          
+          # 2. Sign the main Runner binary
+          ldid -S Payload/Runner.app/Runner
           
           # Force correct permissions and clean ghost signatures
           chmod -R 755 Payload/Runner.app
@@ -81,7 +90,7 @@ jobs:
           # Zip cleanly for AltStore
           zip -qyr zenith.ipa Payload
           
-          # Validate that Flutter.framework is FINALLY inside
+          # Validate that Flutter.framework is inside
           echo "Validating IPA contents..."
           unzip -l zenith.ipa | grep -E "Runner$|Flutter.framework"
 
