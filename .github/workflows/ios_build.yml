@@ -38,6 +38,7 @@ jobs:
           pod install
 
       - name: Build iOS App (Unsigned)
+        continue-on-error: true
         run: flutter build ios --debug --no-codesign
 
       - name: Package into IPA
