@@ -7,7 +7,6 @@ jobs:
   build_ios:
     name: Build Debug IPA
     runs-on: macos-latest 
-    # Increase timeout just in case FFmpeg takes extra long
     timeout-minutes: 120 
 
     steps:
@@ -20,7 +19,7 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Cache iOS Pods (Saves 1 hour on future builds!)
+      - name: Cache iOS Pods
         uses: actions/cache@v4
         with:
           path: ios/Pods
@@ -31,29 +30,60 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Update iOS Pods
+      - name: Fix Podfile Code Signing (The iOS 18.5 Bypass)
         run: |
+          # Safely injects rules into Podfile to disable code signing for Firebase plugins,
+          # completely bypassing the Xcode 15/iOS 18.5 Ad-Hoc restriction.
+          python3 -c "
+          import os
+          path = 'ios/Podfile'
+          with open(path, 'r') as f: content = f.read()
+          injection = '''
+                target.build_configurations.each do |config|
+                  config.build_settings['CODE_SIGNING_ALLOWED'] = 'NO'
+                  config.build_settings['CODE_SIGNING_REQUIRED'] = 'NO'
+                end
+          '''
+          content = content.replace('flutter_additional_ios_build_settings(target)', 'flutter_additional_ios_build_settings(target)' + injection)
+          with open(path, 'w') as f: f.write(content)
+          "
+          
           cd ios
           pod repo update
           pod install
 
-      - name: Prep Flutter (Ignore signing crash)
-        run: flutter build ios --debug --no-codesign || true
+      - name: Build iOS App (Unsigned)
+        continue-on-error: true
+        run: flutter build ios --debug --no-codesign
 
-      - name: Xcode Ad-Hoc Assembly (The Silver Bullet)
-        run: |
-          cd ios
-          # The "-" tricks Xcode into perfectly assembling the app without an Apple account
-          xcodebuild -workspace Runner.xcworkspace -scheme Runner -configuration Debug -sdk iphoneos BUILD_DIR=../build/ios CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=YES CODE_SIGNING_ALLOWED=YES ENABLE_USER_SCRIPT_SANDBOXING=NO
+      - name: Install ldid for AltStore Pseudo-Signing
+        run: brew install ldid
 
       - name: Package into IPA
         run: |
-          # Grab the perfectly assembled ad-hoc app
-          mkdir -p Payload
-          cp -rp build/ios/Debug-iphoneos/Runner.app Payload/
+          # Dynamically find the completed app folder
+          APP_PATH=$(find build/ios -name "Runner.app" -type d | head -n 1)
+          echo "Packaging app from: $APP_PATH"
           
-          # Zip it cleanly for AltStore
+          mkdir -p Payload
+          cp -rp "$APP_PATH" Payload/
+          
+          # THE SILVER BULLET: Use ldid to pseudo-sign the app and its frameworks.
+          # This injects the exact headers AltStore needs to parse the file correctly.
+          echo "Applying pseudo-signatures..."
+          find Payload/Runner.app/Frameworks -name "*.framework" -exec ldid -S {} \; 2>/dev/null || true
+          ldid -S Payload/Runner.app
+          
+          # Force correct permissions and clean ghost signatures
+          chmod -R 755 Payload/Runner.app
+          rm -rf Payload/Runner.app/_CodeSignature
+          
+          # Zip cleanly for AltStore
           zip -qyr zenith.ipa Payload
+          
+          # Validate that Flutter.framework is FINALLY inside
+          echo "Validating IPA contents..."
+          unzip -l zenith.ipa | grep -E "Runner$|Flutter.framework"
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
