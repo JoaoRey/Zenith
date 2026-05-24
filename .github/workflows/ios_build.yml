@@ -1,0 +1,41 @@
+name: Build iOS Debug IPA
+
+on:
+  workflow_dispatch: 
+
+jobs:
+  build_ios:
+    name: Build Debug IPA
+    # Running on a cloud Mac
+    runs-on: macos-latest 
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build iOS App (Unsigned)
+        # --no-codesign bypasses the Apple Developer account requirement
+        run: flutter build ios --debug --no-codesign
+
+      - name: Package into IPA
+        # This script takes the .app folder, puts it in a Payload folder, and zips it
+        run: |
+          cd build/ios/iphoneos
+          mkdir Payload
+          mv Runner.app Payload/
+          zip -qq -r zenith.ipa Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Debug-IPA
+          path: build/ios/iphoneos/zenith.ipa
