@@ -43,13 +43,19 @@ jobs:
 
       - name: Package into IPA
         run: |
-          cd build/ios/iphoneos
-          mkdir Payload
-          mv Runner.app Payload/
-          zip -qq -r MyApp.ipa Payload
+          # Dynamically find the Runner.app file inside the build directory
+          APP_PATH=$(find build -name "Runner.app" -type d | head -n 1)
+          echo "Found app at: $APP_PATH"
+
+          # Create the Payload folder and move the app inside
+          mkdir -p Payload
+          mv "$APP_PATH" Payload/
+          
+          # Zip it into an IPA file
+          zip -qq -r zenith.ipa Payload
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Debug-IPA
-          path: build/ios/iphoneos/MyApp.ipa
+          path: zenith.ipa
