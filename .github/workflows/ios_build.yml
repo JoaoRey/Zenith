@@ -67,6 +67,9 @@ jobs:
           
           mkdir -p Payload
           cp -rp "$APP_PATH" Payload/
+
+          # Destroy the invisible Mac tags that crash codesign
+          xattr -cr Payload/Runner.app
           
           # Use Apple's built-in codesign tool.
           # --deep automatically crawls inside and signs Flutter, gRPC, and Firebase.
