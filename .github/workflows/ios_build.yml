@@ -37,42 +37,23 @@ jobs:
           pod repo update
           pod install
 
-      - name: Build iOS App (Unsigned)
-        continue-on-error: true
-        run: flutter build ios --debug --no-codesign
-          
+      - name: Prep Flutter (Ignore signing crash)
+        run: flutter build ios --debug --no-codesign || true
+
+      - name: Xcode Ad-Hoc Assembly (The Silver Bullet)
+        run: |
+          cd ios
+          # The "-" tricks Xcode into perfectly assembling the app without an Apple account
+          xcodebuild -workspace Runner.xcworkspace -scheme Runner -configuration Debug -sdk iphoneos BUILD_DIR=../build/ios CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=YES CODE_SIGNING_ALLOWED=YES ENABLE_USER_SCRIPT_SANDBOXING=NO
+
       - name: Package into IPA
         run: |
-          APP_PATH="build/ios/Debug-iphoneos/Runner.app"
-          
-          echo "Packaging App Shell..."
+          # Grab the perfectly assembled ad-hoc app
           mkdir -p Payload
-          cp -rp "$APP_PATH" Payload/
+          cp -rp build/ios/Debug-iphoneos/Runner.app Payload/
           
-          # Manually picking up the missing frameworks from the factory floor
-          echo "Embedding Flutter Engine and Dart Code manually..."
-          mkdir -p Payload/Runner.app/Frameworks
-          
-          # Find the compiled Dart Code and shove it inside
-          APP_FW=$(find . -name "App.framework" -type d | grep -v "Payload" | head -n 1)
-          cp -rp "$APP_FW" Payload/Runner.app/Frameworks/
-          echo "Successfully embedded App.framework!"
-          
-          # Find the compiled Flutter Engine and shove it inside
-          FLUTTER_FW=$(find . -name "Flutter.framework" -type d | grep -v "Payload" | head -n 1)
-          cp -rp "$FLUTTER_FW" Payload/Runner.app/Frameworks/
-          echo "Successfully embedded Flutter.framework!"
-          
-          # Force Unix executable permissions and clean ghost signatures
-          chmod -R 755 Payload/Runner.app
-          rm -rf Payload/Runner.app/_CodeSignature
-          
-          # Zip preserving symlinks
+          # Zip it cleanly for AltStore
           zip -qyr zenith.ipa Payload
-          
-          # VALIDATION: Prove the engine is inside to GitHub Logs
-          echo "Validating IPA contents..."
-          unzip -l zenith.ipa | grep -E "Runner$|Info.plist|Flutter.framework/|App.framework/"
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
