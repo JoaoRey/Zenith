@@ -43,16 +43,28 @@ jobs:
 
       - name: Package into IPA
         run: |
-          # Explicitly target the final, fully assembled Debug app folder
           APP_PATH="build/ios/Debug-iphoneos/Runner.app"
-          echo "Packaging app from: $APP_PATH"
-
-          # Create the Payload folder and move the finished app inside
-          mkdir -p Payload
-          mv "$APP_PATH" Payload/
           
-          # Use Apple's native ditto command to flawlessly package the IPA
-          ditto -c -k --keepParent Payload zenith.ipa
+          # Verify the app actually exists before doing anything
+          echo "Verifying App Path..."
+          ls -la "$APP_PATH"
+          
+          mkdir -p Payload
+          # Use copy with permissions preserved (-rp) instead of move
+          cp -rp "$APP_PATH" Payload/
+          
+          # Force Unix executable permissions for AltStore
+          chmod -R 755 Payload/Runner.app
+          
+          # Clean up Xcode's ghost signatures that crash AltStore
+          rm -rf Payload/Runner.app/_CodeSignature
+          
+          # Package using zip preserving symlinks (-y is --symlinks)
+          zip -qyr zenith.ipa Payload
+          
+          # Print the final IPA structure to the GitHub logs to verify it worked
+          echo "Validating IPA contents..."
+          unzip -l zenith.ipa | grep -E "Runner$|Info.plist|Flutter.framework"
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
