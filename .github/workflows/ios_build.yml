@@ -68,24 +68,11 @@ jobs:
           mkdir -p Payload
           cp -rp "$APP_PATH" Payload/
           
-          # Point ldid explicitly at the executable FILES, not the folders.
-          echo "Applying pseudo-signatures directly to binaries..."
-          
-          # 1. Sign all framework binaries
-          find Payload/Runner.app/Frameworks -type d -name "*.framework" 2>/dev/null | while read fw; do
-              # Extract the binary name from the framework folder name (e.g., "Flutter" from "Flutter.framework")
-              binary=$(basename "$fw" .framework)
-              if [ -f "$fw/$binary" ]; then
-                  ldid -S "$fw/$binary" || true
-              fi
-          done
-          
-          # 2. Sign the main Runner binary
-          ldid -S Payload/Runner.app/Runner
-          
-          # Force correct permissions and clean ghost signatures
-          chmod -R 755 Payload/Runner.app
-          rm -rf Payload/Runner.app/_CodeSignature
+          # Use Apple's built-in codesign tool.
+          # --deep automatically crawls inside and signs Flutter, gRPC, and Firebase.
+          # -s "-" applies the exact Ad-Hoc signature AltStore expects.
+          echo "Applying native macOS Ad-Hoc signature..."
+          codesign --force --deep -s - Payload/Runner.app
           
           # Zip cleanly for AltStore
           zip -qyr zenith.ipa Payload
