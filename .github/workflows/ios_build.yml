@@ -38,31 +38,34 @@ jobs:
           pod install
 
       - name: Build iOS App (Unsigned)
-        continue-on-error: true
-        run: flutter build ios --debug --no-codesign
+        run: |
+          # Let Flutter compile the Dart code and prep the workspace. 
+          # It will eventually fail about signing, so we add || true to let it fail gracefully.
+          flutter build ios --debug --no-codesign || true
+          
+          # Speak directly to Xcode. Force it to finish assembling the app 
+          # while entirely disabling Apple's Code Signing enforcement.
+          cd ios
+          xcodebuild -workspace Runner.xcworkspace -scheme Runner -configuration Debug -sdk iphoneos BUILD_DIR=../build/ios CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" EXPANDED_CODE_SIGN_IDENTITY=""
 
       - name: Package into IPA
         run: |
           APP_PATH="build/ios/Debug-iphoneos/Runner.app"
           
-          # Verify the app actually exists before doing anything
           echo "Verifying App Path..."
           ls -la "$APP_PATH"
           
           mkdir -p Payload
-          # Use copy with permissions preserved (-rp) instead of move
           cp -rp "$APP_PATH" Payload/
           
-          # Force Unix executable permissions for AltStore
+          # Force Unix executable permissions and clean ghost signatures
           chmod -R 755 Payload/Runner.app
-          
-          # Clean up Xcode's ghost signatures that crash AltStore
           rm -rf Payload/Runner.app/_CodeSignature
           
-          # Package using zip preserving symlinks (-y is --symlinks)
+          # Zip preserving symlinks
           zip -qyr zenith.ipa Payload
           
-          # Print the final IPA structure to the GitHub logs to verify it worked
+          # VALIDATION: Print the contents to the logs to PROVE the engine is inside
           echo "Validating IPA contents..."
           unzip -l zenith.ipa | grep -E "Runner$|Info.plist|Flutter.framework"
 
