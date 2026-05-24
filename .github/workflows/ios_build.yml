@@ -7,6 +7,8 @@ jobs:
   build_ios:
     name: Build Debug IPA
     runs-on: macos-latest 
+    # Increase timeout just in case FFmpeg takes extra long
+    timeout-minutes: 120 
 
     steps:
       - name: Checkout repository
@@ -18,8 +20,13 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Clean Workspace
-        run: flutter clean
+      - name: Cache iOS Pods (Saves 1 hour on future builds!)
+        uses: actions/cache@v4
+        with:
+          path: ios/Pods
+          key: ${{ runner.os }}-pods-${{ hashFiles('ios/Podfile.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-pods-
 
       - name: Install dependencies
         run: flutter pub get
