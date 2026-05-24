@@ -56,31 +56,26 @@ jobs:
         continue-on-error: true
         run: flutter build ios --debug --no-codesign
 
-      - name: Install ldid for AltStore Pseudo-Signing
-        run: brew install ldid
-
       - name: Package into IPA
         run: |
-          # Dynamically find the completed app folder
+          # 1. Find the perfectly assembled app
           APP_PATH=$(find build/ios -name "Runner.app" -type d | head -n 1)
           echo "Packaging app from: $APP_PATH"
           
           mkdir -p Payload
           cp -rp "$APP_PATH" Payload/
-
-          # Destroy the invisible Mac tags that crash codesign
-          xattr -cr Payload/Runner.app
           
-          # Use Apple's built-in codesign tool.
-          # --deep automatically crawls inside and signs Flutter, gRPC, and Firebase.
-          # -s "-" applies the exact Ad-Hoc signature AltStore expects.
-          echo "Applying native macOS Ad-Hoc signature..."
-          codesign --force --deep -s - Payload/Runner.app
+          # 2. Fix permissions so AltStore knows it's an executable app
+          chmod -R 755 Payload/Runner.app
           
-          # Zip cleanly for AltStore
+          # 3. DESTROY all ghost signatures. 
+          # Xcode leaves broken signature folders inside frameworks. This is what actually confuses AltStore.
+          find Payload -name "_CodeSignature" -type d -exec rm -rf {} +
+          
+          # 4. Zip cleanly, preserving symlinks (-y)
           zip -qyr zenith.ipa Payload
           
-          # Validate that Flutter.framework is inside
+          # 5. Prove to the logs that Flutter is inside
           echo "Validating IPA contents..."
           unzip -l zenith.ipa | grep -E "Runner$|Flutter.framework"
 
