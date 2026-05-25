@@ -196,6 +196,7 @@ Widget zenithTextField({
 }) {
   return TextFormField(
     controller: controller, keyboardType: keyboardType, obscureText: obscure, validator: validator,
+    cursorColor: Colors.white,
     style: const TextStyle(color: Colors.white, fontSize: 15),
     decoration: InputDecoration(
       hintText: hint, hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.25)),

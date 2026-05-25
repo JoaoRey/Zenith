@@ -16,10 +16,12 @@ class ConstellationLabelsNotifier extends Notifier<bool> {
     return prefs.getBool(_key) ?? true;
   }
   
-  void toggle(bool value) {
+  void toggle(bool value, {bool sync = true}) {
     state = value;
     ref.read(sharedPreferencesProvider).setBool(_key, value);
-    ref.read(syncServiceProvider).syncSetting('constellationLabels', value);
+    if (sync) {
+      ref.read(syncServiceProvider).syncSetting('constellationLabels', value);
+    }
   }
 }
 
@@ -34,10 +36,12 @@ class HapticFeedbackNotifier extends Notifier<bool> {
     return prefs.getBool(_key) ?? true;
   }
   
-  void toggle(bool value) {
+  void toggle(bool value, {bool sync = true}) {
     state = value;
     ref.read(sharedPreferencesProvider).setBool(_key, value);
-    ref.read(syncServiceProvider).syncSetting('hapticFeedback', value);
+    if (sync) {
+      ref.read(syncServiceProvider).syncSetting('hapticFeedback', value);
+    }
   }
 }
 
@@ -52,10 +56,12 @@ class FrameRateNotifier extends Notifier<int> {
     return prefs.getInt(_key) ?? 60;
   }
   
-  void set(int fps) {
+  void set(int fps, {bool sync = true}) {
     state = fps;
     ref.read(sharedPreferencesProvider).setInt(_key, fps);
-    ref.read(syncServiceProvider).syncSetting('frameRate', fps);
+    if (sync) {
+      ref.read(syncServiceProvider).syncSetting('frameRate', fps);
+    }
   }
 }
 
@@ -67,7 +73,7 @@ void resetSettingsToDefaults(Ref ref) {
   prefs.remove(HapticFeedbackNotifier._key);
   prefs.remove(FrameRateNotifier._key);
   
-  ref.read(constellationLabelsProvider.notifier).toggle(true);
-  ref.read(hapticFeedbackProvider.notifier).toggle(true);
-  ref.read(frameRateProvider.notifier).set(60);
+  ref.read(constellationLabelsProvider.notifier).toggle(true, sync: false);
+  ref.read(hapticFeedbackProvider.notifier).toggle(true, sync: false);
+  ref.read(frameRateProvider.notifier).set(60, sync: false);
 }
