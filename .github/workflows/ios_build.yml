@@ -1,11 +1,11 @@
-name: Build iOS Debug IPA
+name: Build iOS Release IPA
 
 on:
   workflow_dispatch: 
 
 jobs:
   build_ios:
-    name: Build Debug IPA
+    name: Build Release IPA
     runs-on: macos-latest 
     timeout-minutes: 120 
 
@@ -27,60 +27,67 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-pods-
 
+      - name: Setup Environment Variables
+        run: |
+          echo "NASA_API_KEY=${{ secrets.NASA_API_KEY }}" > .env
+
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Fix Podfile Code Signing (The iOS 18.5 Bypass)
+      - name: Build iOS App (Release, Unsigned)
         run: |
-          # Safely injects rules into Podfile to disable code signing for Firebase plugins,
-          # completely bypassing the Xcode 15/iOS 18.5 Ad-Hoc restriction.
-          python3 -c "
-          import os
-          path = 'ios/Podfile'
-          with open(path, 'r') as f: content = f.read()
-          injection = '''
-                target.build_configurations.each do |config|
-                  config.build_settings['CODE_SIGNING_ALLOWED'] = 'NO'
-                  config.build_settings['CODE_SIGNING_REQUIRED'] = 'NO'
-                end
-          '''
-          content = content.replace('flutter_additional_ios_build_settings(target)', 'flutter_additional_ios_build_settings(target)' + injection)
-          with open(path, 'w') as f: f.write(content)
-          "
+          # 1. Run flutter build to generate the Xcode project and Flutter assets.
+          # It will likely fail at the Xcode phase due to code signing, so we catch the error (|| true).
+          flutter build ios --release --no-codesign || true
           
+          # 2. Run xcodebuild manually and forcefully override all code signing settings at the CLI level!
+          # CLI arguments override everything (Podfile, pbxproj, xcconfig), so this is guaranteed to bypass signing.
           cd ios
-          pod repo update
-          pod install
-
-      - name: Build iOS App (Unsigned)
-        continue-on-error: true
-        run: flutter build ios --debug --no-codesign
+          xcodebuild clean build \
+            -workspace Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED="NO" \
+            CODE_SIGNING_REQUIRED="NO" \
+            CODE_SIGN_IDENTITY="" \
+            EXPANDED_CODE_SIGN_IDENTITY="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            DEVELOPMENT_TEAM=""
 
       - name: Package into IPA
         run: |
-          # 1. Find the perfectly assembled app
-          APP_PATH=$(find build/ios -name "Runner.app" -type d | head -n 1)
-          echo "Packaging app from: $APP_PATH"
+          # 1. Find the .app bundle produced by the release build
+          APP_PATH=$(find build/ios/iphoneos -name "Runner.app" -type d | head -n 1)
           
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: Runner.app not found! Build failed."
+            find build/ios -maxdepth 4
+            exit 1
+          fi
+          
+          echo "Found app at: $APP_PATH"
+          
+          # 2. Create the Payload structure AltStore expects
           mkdir -p Payload
           cp -rp "$APP_PATH" Payload/
           
-          # 2. Fix permissions so AltStore knows it's an executable app
+          # 3. Fix permissions and strip broken code signatures
           chmod -R 755 Payload/Runner.app
-          
-          # 3. DESTROY all ghost signatures. 
-          # Xcode leaves broken signature folders inside frameworks. This is what actually confuses AltStore.
           find Payload -name "_CodeSignature" -type d -exec rm -rf {} +
           
-          # 4. Zip cleanly, preserving symlinks (-y)
+          # 4. Create the IPA (zip with symlinks preserved)
           zip -qyr zenith.ipa Payload
           
-          # 5. Prove to the logs that Flutter is inside
-          echo "Validating IPA contents..."
-          unzip -l zenith.ipa | grep -E "Runner$|Flutter.framework"
+          # 5. Validate the IPA contents
+          echo "--- IPA CONTENTS (key files) ---"
+          unzip -l zenith.ipa | grep -E "Runner$|Info.plist|Flutter|Payload/$"
+          
+          echo "IPA size: $(du -h zenith.ipa | cut -f1)"
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Debug-IPA
+          name: Zenith-Release-IPA
           path: zenith.ipa
