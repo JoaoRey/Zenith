@@ -14,10 +14,8 @@ import '../../data/repositories/astronomy_repository_impl.dart';
 import '../../data/services/location_service_impl.dart';
 import '../../domain/entities/celestial_object.dart';
 import '../../domain/entities/device_location.dart';
-import '../../domain/entities/device_orientation.dart';
 import '../../domain/repositories/i_astronomy_repository.dart';
 import '../../domain/services/i_location_service.dart';
-import 'motion_provider.dart';
 
 class SkyViewState {
     const SkyViewState({
@@ -27,7 +25,6 @@ class SkyViewState {
         required this.locationStatusMessage,
         required this.canOpenLocationSettings,
         required this.isLocationTimedOut,
-        required this.deviceOrientation,
         required this.userLat,
         required this.userLon,
         required this.ntpTimeOffset,
@@ -43,7 +40,6 @@ class SkyViewState {
     final String? locationStatusMessage;
     final bool canOpenLocationSettings;
     final bool isLocationTimedOut;
-    final DeviceOrientation? deviceOrientation;
     final double userLat;
     final double userLon;
     final Duration ntpTimeOffset;
@@ -61,7 +57,6 @@ class SkyViewState {
         Object? locationStatusMessage = _unset,
         bool? canOpenLocationSettings,
         bool? isLocationTimedOut,
-        Object? deviceOrientation = _unset,
         double? userLat,
         double? userLon,
         Duration? ntpTimeOffset,
@@ -81,9 +76,6 @@ class SkyViewState {
             canOpenLocationSettings:
                 canOpenLocationSettings ?? this.canOpenLocationSettings,
             isLocationTimedOut: isLocationTimedOut ?? this.isLocationTimedOut,
-            deviceOrientation: deviceOrientation == _unset
-                ? this.deviceOrientation
-                : deviceOrientation as DeviceOrientation?,
             userLat: userLat ?? this.userLat,
             userLon: userLon ?? this.userLon,
             ntpTimeOffset: ntpTimeOffset ?? this.ntpTimeOffset,
@@ -102,7 +94,6 @@ class SkyViewState {
             locationStatusMessage: null,
             canOpenLocationSettings: false,
             isLocationTimedOut: false,
-            deviceOrientation: null,
             userLat: 41.1784, // FEUP Default
             userLon: -8.5980, // FEUP Default
             ntpTimeOffset: Duration.zero,
@@ -135,10 +126,6 @@ class SkyViewController extends Notifier<SkyViewState> {
 
             _locationService = LocationServiceImpl();
             _astronomyRepository = AstronomyRepositoryImpl(httpClient: _httpClient);
-
-            ref.listen(deviceOrientationProvider, (previous, next) {
-                state = state.copyWith(deviceOrientation: next.asData?.value);
-            });
 
             Future.microtask(_initialize);
         }
@@ -278,6 +265,6 @@ class SkyViewController extends Notifier<SkyViewState> {
     }
 }
 
-final skyViewControllerProvider = NotifierProvider.autoDispose<SkyViewController, SkyViewState>(
+final skyViewControllerProvider = NotifierProvider<SkyViewController, SkyViewState>(
     SkyViewController.new,
 );

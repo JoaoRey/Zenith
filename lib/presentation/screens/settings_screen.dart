@@ -13,7 +13,6 @@ import '../providers/auth_provider.dart';
 import '../providers/sync_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/settings_provider.dart';
-import '../providers/sky_view_controller.dart';
 import 'favorites_screen.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';

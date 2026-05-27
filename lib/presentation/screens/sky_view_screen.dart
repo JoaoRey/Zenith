@@ -12,6 +12,7 @@ import '../../domain/usecases/calculate_sky_position.dart';
 import '../models/celestial_object_ui.dart';
 import '../providers/settings_provider.dart';
 import '../providers/sky_view_controller.dart';
+import '../providers/motion_provider.dart';
 import 'celestial_object_detail_screen.dart';
 
 class SkyViewScreen extends ConsumerStatefulWidget {
@@ -97,7 +98,7 @@ class _SkyViewScreenState extends ConsumerState<SkyViewScreen> with SingleTicker
   Widget build(BuildContext context) {
     final skyState = ref.watch(skyViewControllerProvider);
     final frameRate = ref.watch(frameRateProvider);
-    final deviceOrientation = skyState.deviceOrientation;
+    final deviceOrientation = ref.watch(deviceOrientationProvider).value;
     
     final effectiveOrientation = _isArMode 
       ? (deviceOrientation ?? DeviceOrientation(yaw: 0, pitch: 0, roll: 0, accuracy: SensorAccuracy.high))
@@ -1025,7 +1026,7 @@ class _InteractiveSkyPainter extends CustomPainter {
         if (showConstellations && deviceOrientation != null) {
             final Map<String, Offset?> projectedCache = {};
             // Reuse a single instance instead of allocating per call
-            final _skyPosCalc = CalculateSkyPositionUseCase();
+            final skyPosCalc = CalculateSkyPositionUseCase();
             
             // Wider frustum margin for constellations (3x FOV)
             final double constellationDecMargin = dynamicFov * 3.0 * deg2rad;
@@ -1042,7 +1043,7 @@ class _InteractiveSkyPainter extends CustomPainter {
                     return null;
                 }
 
-                final localPos = _skyPosCalc.execute(
+                final localPos = skyPosCalc.execute(
                     rightAscension: star.rightAscension,
                     declination: star.declination,
                     latitude: userLat,
@@ -1156,9 +1157,6 @@ class _InteractiveSkyPainter extends CustomPainter {
                 .where((e) => e.value <= maxDist)
                 .take(5)
                 .toList();
-            
-            // Collect visible IDs and their distances for target alpha calculation
-            final Map<String, double> visibleDistMap = { for (final e in visibleConstellations) e.key: e.value };
             
             const double lerpSpeed = 0.08; // ~0.5s fade at 60fps
             

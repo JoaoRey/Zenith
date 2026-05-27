@@ -31,7 +31,6 @@ class _SearchScreenState extends State<SearchScreen> {
   bool _loadingApod = true;
   bool _loadingObjects = true;
   String? _objectsError;
-  List<CelestialObject> _celestialObjects = const <CelestialObject>[];
   List<_SearchableObject> _searchableObjects = const <_SearchableObject>[];
   late final http.Client _httpClient;
   late final AstronomyRepositoryImpl _astronomyRepo;
@@ -72,7 +71,6 @@ class _SearchScreenState extends State<SearchScreen> {
       
       if (mounted) {
         setState(() {
-          _celestialObjects = objects;
           _searchableObjects = searchables;
           _loadingObjects = false;
           _objectsError = null;
@@ -81,7 +79,6 @@ class _SearchScreenState extends State<SearchScreen> {
     } catch (_) {
       if (mounted) {
         setState(() {
-          _celestialObjects = const <CelestialObject>[];
           _searchableObjects = const <_SearchableObject>[];
           _loadingObjects = false;
           _objectsError = 'Unable to load catalog.';
